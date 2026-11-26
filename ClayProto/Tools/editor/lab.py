@@ -3,6 +3,8 @@
   build <stats_json> [set]      all materials + L_ClaySphereLab; set = ambientcg (default)|generated; writes material statistics
   char [manny|dumbo]            character lab (L_CharLab / L_DumboLab) with MI_Char_UV
   p2 <A|B|C> [out_dir]          Phase 2 map L_P2_<X> (rock, sphere, Dumbo, column) + near/mid/far captures
+  flyclip <out_dir> <hybrid|stop|smooth> [seconds] [fps] [speed]
+                                Dumbo flies across Char_Camera; frame sequence <cond>_0000.png
   bake                          C meshes: PN tessellation + Perlin bulge for rock / column / sphere
   import_props                  import SourceArt/Models rock (FBX) + column (GLB) as static meshes
   import_dumbo                  import C:/Dev/Dumbo-UE Dumbo.fbx (skeletal) + Dumbo_EarFlap.fbx (anim)
@@ -69,6 +71,35 @@ def cmd_p2(approach, out_dir=None):
     if out_dir:
         for cam in scene.P2_CAMERAS:
             capture.capture(cam, out_dir, f"{approach}_{cam.split('_')[1].lower()}.png")
+
+
+FLY_CONDITIONS = ("hybrid", "stop", "smooth")
+STEP_HZ = 12.0
+
+
+def cmd_flyclip(out_dir, condition, seconds="2", fps="60", speed_cm_s="150"):
+    if condition not in FLY_CONDITIONS:
+        raise ValueError(f"condition must be one of {FLY_CONDITIONS}")
+    seconds, fps, speed = float(seconds), float(fps), float(speed_cm_s)
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    mpc = unreal.load_asset(paths.MPC_STOP_MOTION)
+    actor = scene.find(paths.ACTOR_CHAR)
+    actor.set_actor_rotation(unreal.Rotator(0, 0, 20), False)
+    clip_len = unreal.load_asset(paths.ANIM_DUMBO_EAR_FLAP).get_play_length()
+    start_y = -speed * seconds / 2
+
+    def apply_frame(i):
+        t = i / fps
+        stepped = int(t * STEP_HZ) / STEP_HZ
+        move_t = stepped if condition == "stop" else t
+        pose_t = t if condition == "smooth" else stepped
+        boil = 0.0 if condition == "smooth" else float(int(t * STEP_HZ))
+        actor.set_actor_location(unreal.Vector(0, start_y + speed * move_t, 40), False, False)
+        scene.set_pose(paths.ANIM_DUMBO_EAR_FLAP, pose_t % clip_len)
+        unreal.MaterialLibrary.set_scalar_parameter_value(world, mpc, paths.STOP_MOTION_STEP, boil)
+
+    frames = capture.capture_sequence(paths.CAM_CHAR, out_dir, condition, int(seconds * fps), apply_frame)
+    print("FRAMES", condition, len(frames))
 
 
 def cmd_open(which):
