@@ -66,12 +66,22 @@ def _probe_bones(c):
 def _probe(c, bones):
     x = y = z = 0.0
     for b in bones:
-        p = c.get_socket_location(b)
+        p = c.get_socket_transform(b, unreal.RelativeTransformSpace.RTS_COMPONENT).translation
         x, y, z = x + p.x, y + p.y, z + p.z
     return x, y, z
 
 
-def start(mode, seconds, out_csv, max_fps, anim_path=paths.ANIM_WALK):
+def _follow_camera(enabled):
+    cam, actor = scene.find(paths.CAM_CHAR), scene.find(paths.ACTOR_CHAR)
+    if enabled:
+        cam.attach_to_actor(actor, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD,
+                            unreal.AttachmentRule.KEEP_WORLD, False)
+    else:
+        cam.detach_from_actor(unreal.DetachmentRule.KEEP_WORLD, unreal.DetachmentRule.KEEP_WORLD,
+                              unreal.DetachmentRule.KEEP_WORLD)
+
+
+def start(mode, seconds, out_csv, max_fps, anim_path=paths.ANIM_WALK, speed_cm_s=0.0):
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     anim = step_anim() if mode in ("step", "uro_step") else unreal.load_asset(anim_path)
@@ -99,18 +109,23 @@ def start(mode, seconds, out_csv, max_fps, anim_path=paths.ANIM_WALK):
         if state["t0"] is None:
             state["t0"] = now
         px, py, pz = _probe(state["comp"], state["bones"])
+        owner = state["comp"].get_owner()
+        actor_y = owner.get_actor_location().y
+        if speed_cm_s:
+            owner.add_actor_world_offset(unreal.Vector(0, speed_cm_s * delta, 0), False, False)
         boil = unreal.MaterialLibrary.get_scalar_parameter_value(world, mpc, paths.STOP_MOTION_STEP)
-        state["rows"].append((now - state["t0"], delta, px, py, pz, boil))
+        state["rows"].append((now - state["t0"], delta, px, py, pz, boil, actor_y))
         if now - state["t0"] >= seconds:
             unreal.unregister_slate_post_tick_callback(state["handle"])
             _console(world, URO_CVARS_OFF + ("t.MaxFPS 0",))
             levels.editor_request_end_play()
             with open(out_csv, "w", newline="") as f:
                 w = csv.writer(f)
-                w.writerow(("t", "delta", "x", "y", "z", "boil_step"))
+                w.writerow(("t", "delta", "x", "y", "z", "boil_step", "actor_y"))
                 w.writerows(state["rows"])
 
     _tag_for_stop_motion_clock(mode == "clock")
+    _follow_camera(bool(speed_cm_s))
     _show_editor_windows()
     state["handle"] = unreal.register_slate_post_tick_callback(on_tick)
     levels.editor_request_begin_play()

@@ -16,7 +16,7 @@
   jointshot <anim> <t> <bone> <dist_cm> <out_dir> <png>
                                 pose, then capture a close-up aimed at a bone
   boil <step>                   set MPC StopMotionStep in the editor world
-  stepmeasure <mode> <seconds> <out_csv> [max_fps] [anim]
+  stepmeasure <mode> <seconds> <out_csv> [max_fps] [anim] [speed_cm_s]
                                 PIE: log pose probe + MPC step every frame; mode = linear|step|uro|uro_step|tick|clock
 Every command prints "<COMMAND>_OK" on success and raises on failure.
 """
@@ -133,8 +133,8 @@ def cmd_boil(step):
         world, unreal.load_asset(paths.MPC_STOP_MOTION), paths.STOP_MOTION_STEP, float(step))
 
 
-def cmd_stepmeasure(mode, seconds, out_csv, max_fps="60", anim="walk"):
-    stepmeasure.start(mode, float(seconds), out_csv, int(max_fps), ANIMS[anim])
+def cmd_stepmeasure(mode, seconds, out_csv, max_fps="60", anim="walk", speed_cm_s="0"):
+    stepmeasure.start(mode, float(seconds), out_csv, int(max_fps), ANIMS[anim], float(speed_cm_s))
 
 
 COMMANDS = {name[4:]: fn for name, fn in globals().items() if name.startswith("cmd_")}
