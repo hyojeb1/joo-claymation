@@ -18,16 +18,20 @@ def _world():
 
 
 def capture(camera_label, out_dir, file_name, width=1600, height=900, warmup=24):
-    world = _world()
     cam = scene.find(camera_label)
     cc = cam.get_cine_camera_component()
     fov = math.degrees(2 * math.atan(cc.filmback.sensor_width / (2 * cc.current_focal_length)))
+    return capture_view(cam.get_actor_location(), cam.get_actor_rotation(), fov, out_dir, file_name, width, height, warmup)
+
+
+def capture_view(location, rotation, fov, out_dir, file_name, width=1600, height=900, warmup=24):
+    world = _world()
     for cmd in SMRT_CAPTURE_QUALITY:
         unreal.SystemLibrary.execute_console_command(world, cmd)
 
     cap = scene.spawn(unreal.SceneCapture2D, (0, 0, 0), label=paths.ACTOR_CAPTURE, tag=paths.TAG_CAPTURE)
     try:
-        cap.set_actor_location_and_rotation(cam.get_actor_location(), cam.get_actor_rotation(), False, False)
+        cap.set_actor_location_and_rotation(location, rotation, False, False)
         comp = cap.capture_component2d
         rt = unreal.RenderingLibrary.create_render_target2d(world, width, height,
                                                             unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)

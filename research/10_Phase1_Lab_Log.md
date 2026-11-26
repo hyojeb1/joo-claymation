@@ -10,15 +10,18 @@
 | 파일 | 역할 |
 |---|---|
 | `Tools/ue.py` | 외부에서 실행 중인 에디터로 Python을 원격 실행한다. 엔진의 `remote_execution.py`를 사용한다. |
+| `Tools/stepstats.py` | `stepmeasure` CSV에서 포즈 스텝 간격과, 포즈·boiling 스텝이 같은 프레임에 바뀌는지를 계산한다. |
+| `Source/ClayProto/StopMotionClock` | C++ `UTickableWorldSubsystem`. 게임/PIE 월드에서 `floor(time × 12)`를 MPC `StopMotionStep`에 쓴다. 전역 12Hz 시계다. |
 | `Tools/gen_fingerprint.py` | 지문 Height/Normal을 절차적으로 생성한다. 표준 라이브러리만 쓰며 패키지를 설치하지 않는다. |
-| `Tools/editor/lab.py` | 에디터 안에서 실행하는 단일 CLI다. `build`, `char`, `open`, `shot`, `bump`, `pose`, `charmat`, `translate` 명령이 있다. |
-| `Tools/claylab/` | `lab.py`가 쓰는 라이브러리다. `paths`(에셋 경로), `materials`(머티리얼 그래프), `scene`(맵·조명·카메라·캐릭터), `capture`(오프스크린 캡처)로 나뉜다. 에셋은 전부 여기서 처음부터 다시 만들어진다. |
+| `Tools/editor/lab.py` | 에디터 안에서 실행하는 단일 CLI다. `build`, `char`, `open`, `shot`, `bump`, `pose`, `charmat`, `translate`, `bendscan`, `jointshot`, `boil`, `stepmeasure` 명령이 있다. |
+| `Tools/claylab/` | `lab.py`가 쓰는 라이브러리다. `paths`(에셋 경로), `materials`(머티리얼 그래프), `scene`(맵·조명·카메라·캐릭터), `capture`(오프스크린 캡처), `stepmeasure`(PIE 프레임별 본·MPC 로그)로 나뉜다. 에셋은 전부 여기서 처음부터 다시 만들어진다. |
 
-2026-11-27 정리 때 실험 당시의 스크립트(`build_lab.py`, `shot.py`, `bump_compare.py`, `char_lab.py`, 디버그 스크립트 4개)를 위 구조로 통합했다. 원본은 커밋 `ead60ad`에 남아 있다.
+2026-11-27 정리 때 실험 당시의 스크립트(`build_lab.py`, `shot.py`, `bump_compare.py`, `char_lab.py`, 디버그 스크립트 4개)를 위 구조로 통합했다. GitHub에 올리기 전에 커밋을 하나로 합쳤기 때문에, 정리 전 스크립트는 저장소 기록에 남아 있지 않다.
 
 **프로젝트 설정 추가:**
 - `.uproject`: PythonScriptPlugin, EditorScriptingUtilities, GeometryScripting
 - `DefaultEngine.ini`: `bRemoteExecution=True` (바인드 127.0.0.1)
+- `DefaultEditorSettings.ini`: `bThrottleCPUWhenNotForeground=False`. 이 설정은 `config=EditorSettings` 클래스라서 처음에 넣은 `DefaultEditorPerProjectUserSettings.ini`에서는 적용되지 않았다. 그 결과 에디터가 백그라운드일 때 PIE가 "max tick rate 3"으로 시작했다(2026-11-27 수정).
 
 **원칙 — 스크립트가 원본, `.uasset`은 결과물:**
 - `Content/`는 Git에 넣지 않는다. 머티리얼, MI, 맵, 메시, 텍스처 에셋은 `Tools/editor/lab.py build` / `char`로 처음부터 다시 만든다. 에디터에서 손으로 고친 값은 코드에 반영해야 남는다.
@@ -136,11 +139,43 @@
 1. **텍스처 스트리밍:** 텍스처를 다시 임포트하면 스트리밍이 낮은 밉에서 시작한다. 에디터 창이 최소화되어 있으면 뷰포트가 렌더되지 않아 밉이 올라오지 않고, SceneCapture에는 흐린 지문이 찍힌다. → 랩 텍스처에 `never_stream=True`를 설정한다.
 2. **스켈레탈 포즈 렌더 지연:** `override_animation_data` + `set_position` 직후의 캡처에는 **직전** 포즈가 찍힌다. 게임 스레드의 본 값은 즉시 바뀌지만 렌더에는 한 번 늦게 반영된다. 실험 초기 정리 전 기준 캡처의 "서 있는 포즈"가 이 때문이었다. → 포즈 평가를 2회 적용한다(`scene.RENDER_LAGS_ONE_POSE_EVALUATION`). 에디터가 계속 최소화된 상태에서도 0.0 / 0.30 포즈가 기준 이미지와 픽셀 동일함을 확인했다.
 
+## 6.6 T-SKEL — 관절 굽힘 (2026-11-27)
+
+- 방법: `bendscan`으로 클립을 샘플링해 무릎 각도를 쟀다(thigh→calf→foot 벡터 사이 각). 펴진 무릎(walk t=1.30, 6.7°)과 굽힌 무릎(land t=0.39, 64.5°)을 고르고, `jointshot`으로 `calf_l`에 70cm 클로즈업 카메라를 겨눠 MI_Char_UV를 캡처했다(`Saved/LabShots/skel/`).
+- 결과: 굽힌 무릎에서 지문은 피부와 함께 접힘부에서 압축되고 반대편에서 늘어난다. **미끄러짐은 없다.** 지문은 UV에, 노이즈는 PreSkinned 좌표에 고정되어 있기 때문이다. 점토 표면이 늘어나면 찍힌 자국도 같이 늘어나므로 클레이 룩에는 자연스럽다.
+- 미검증: SKM_Manny에 Morph 타깃이 없어 `PreSkinnedPosition`의 Morph 포함 여부는 확인하지 못했다. Morph가 있는 동물 메시가 들어오면 다시 확인한다. Nanite Skinned도 미검증이다.
+
+## 6.7 T-STEP — 12Hz 포즈 스텝 실측 (2026-11-27)
+
+- 방법: `stepmeasure`가 PIE를 코드로 시작하고, Slate post-tick 콜백에서 매 프레임 `hand_r` 소켓 위치를 기록한다. 위치가 바뀐 프레임 사이의 간격이 실제 포즈 스텝 간격이다. 측정 중에는 `VisibilityBasedAnimTickOption=AlwaysTickPoseAndRefreshBones`로 설정한다.
+
+| 방식 | 45fps | 60fps | 120fps |
+|---|---|---|---|
+| Linear (기본) | — | 16.7ms (매 프레임) | — |
+| AnimSequence `Interpolation=Step`만 | — | 33.3ms (키 간격 = 30Hz) | — |
+| URO 강제 (`a.URO.ForceAnimRate 5` + `DisableInterpolation 1`, 메시 URO on) | 111.1ms (9Hz) | 83.3ms | 41.7ms (24Hz) |
+| URO + Step | — | 83.3ms | — |
+| `SetComponentTickInterval(1/12)` | 중앙값 88.9ms (66.7~88.9) | 83.3ms | 83.3ms |
+
+- **Step 자산만으로는 12Hz가 되지 않는다.** 애님 키 간격(30Hz)으로 계단이 질 뿐이다. 07 §Phase 1-5의 "Step + URO" 조합에서 12Hz를 만드는 것은 URO 쪽이다.
+- **URO 강제는 프레임 수 기반이다.** 60fps 고정에서만 12Hz이고, 45/120fps에서는 9/24Hz로 바뀐다. 07이 이 방식을 "60fps 고정 전용 룩 확인용"으로 둔 판단이 실측으로 확인됐다.
+- **Tick Interval은 시간 기반이다.** fps와 무관하게 평균 12Hz를 유지한다. 단 프레임 경계에 스냅되므로 45fps에서는 3/4프레임(66.7/88.9ms)이 섞인다. 컴포넌트 tick 전체가 느려지는 부작용(07 §3-1)은 아직 보지 않았다.
+
+## 6.8 boiling v0 + T-BOIL 동기 (2026-11-27)
+
+- 구현: MPC `MPC_StopMotion.StopMotionStep` → `hash2(step) = frac(sin(step × (12.9898, 78.233)) × 43758.5453)` → `(hash − 0.5) × BoilJitterTiles(0.02)`를 지문 UV에 더한다. 머티리얼 `Has Pixel Animation`을 켰다. 비용은 PS +7 명령(319 → 326)이다. Triplanar 경로는 UV를 쓰지 않으므로 적용하지 않았다.
+- 시계: 07은 Blueprint 전역 시계를 제안했지만, BP에 로직을 두지 않는다는 원칙에 따라 C++ `UStopMotionClock`(월드 서브시스템)으로 구현했다.
+- 정지 이미지 검증(`boil <step>` + 캡처): 같은 스텝을 다시 찍으면 0.00이고, 스텝이 바뀌면 지문 영역 3~6% 픽셀이 바뀐다.
+- **한계:** 모든 지문이 같은 방향으로 함께 이동한다. 실제 boiling은 부위마다 독립적으로 바뀌므로 v1에서는 영역별 오프셋(예: 셀 노이즈 × 스텝 해시)이 필요하다. TSR ghosting/flicker 평가(07 T-BOIL 후반부)는 영상 캡처가 필요해 아직 하지 않았다.
+- **동기 (PIE, 60fps, 4초):** 시계는 48스텝/4초로 정확히 12Hz다. 포즈 스텝도 12Hz지만 **같은 프레임에 바뀐 경우는 0/48**이다. 오프셋은 일정하다(Tick Interval: 포즈가 시계보다 항상 3프레임 늦음, URO: 1프레임 늦음). 드리프트는 없지만 위상은 각자의 시작 시점이 정하므로 우연에 맡겨진다. → Phase 3-2 과제로 확정한다. 방향은 `UStopMotionClock`이 스텝이 바뀔 때 포즈 평가까지 직접 트리거하는 것이다.
+
 ## 7. 남은 Phase 1 항목
 
 - [x] T-BUMP: BC5 / NormalFromHeightmap / PerturbNormalHQ / LQ 비교 (지문 Height 동일 소스)
 - [x] 정적 메시 Triplanar 경로 (MF_ClayCoords World 모드) — 극점 문제 해소 확인
 - [x] 캐릭터 1종 (Skeletal, 걷기) — T-COORD (마네킹 대체, 강체 이동 검증)
-- [ ] T-SKEL: 관절 굽힘 시 UV 늘어짐 / PreSkinned + Morph
-- [ ] 12Hz 포즈 룩 (URO + Step)
-- [ ] boiling v0 (MPC `StopMotionStep`)
+- [x] T-SKEL: 관절 굽힘 시 미끄러짐 없음 (Morph·Nanite Skinned는 미검증, §6.6)
+- [x] 12Hz 포즈 스텝 (T-STEP 실측, §6.7)
+- [x] boiling v0 (MPC `StopMotionStep` + C++ 시계, §6.8)
+- [ ] 후속: 포즈 스텝을 전역 시계에 위상 동기 (Phase 3-2), boiling 영역별 오프셋 (v1), TSR 영상 평가
+- [ ] Phase 1 완료 판정: 블라인드 리뷰 "점토로 인식" + `stat unit` 프레임 예산 (사람 판단 필요)

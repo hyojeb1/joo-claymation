@@ -203,6 +203,49 @@ def _mesh_anchored_noise(m):
     return noise
 
 
+def stop_motion_collection():
+    if eal.does_asset_exist(paths.MPC_STOP_MOTION):
+        mpc = unreal.load_asset(paths.MPC_STOP_MOTION)
+    else:
+        folder, name = paths.MPC_STOP_MOTION.rsplit("/", 1)
+        mpc = asset_tools.create_asset(name, folder, unreal.MaterialParameterCollection,
+                                       unreal.MaterialParameterCollectionFactoryNew())
+    p = unreal.CollectionScalarParameter()
+    p.set_editor_property("parameter_name", paths.STOP_MOTION_STEP)
+    p.set_editor_property("default_value", 0.0)
+    mpc.set_editor_property("scalar_parameters", [p])
+    eal.save_loaded_asset(mpc)
+    return mpc
+
+
+def _boil_uv(m, uv_t, mpc):
+    step = expr(m, unreal.MaterialExpressionCollectionParameter, -2300, 120,
+                collection=mpc, parameter_name=paths.STOP_MOTION_STEP)
+    a = expr(m, unreal.MaterialExpressionMultiply, -2150, 80, const_b=12.9898)
+    b = expr(m, unreal.MaterialExpressionMultiply, -2150, 160, const_b=78.233)
+    link(step, "", a, "A")
+    link(step, "", b, "A")
+    ab = expr(m, unreal.MaterialExpressionAppendVector, -2000, 120)
+    link(a, "", ab, "A")
+    link(b, "", ab, "B")
+    sin = expr(m, unreal.MaterialExpressionSine, -1880, 120, period=6.283185307)
+    link(ab, "", sin, "")
+    big = expr(m, unreal.MaterialExpressionMultiply, -1760, 120, const_b=43758.5453)
+    link(sin, "", big, "A")
+    fr = expr(m, unreal.MaterialExpressionFrac, -1640, 120)
+    link(big, "", fr, "")
+    centered = expr(m, unreal.MaterialExpressionSubtract, -1520, 120, const_b=0.5)
+    link(fr, "", centered, "A")
+    amp = scalar(m, "BoilJitterTiles", 0.02, -1640, 220, "Boiling")
+    jitter = expr(m, unreal.MaterialExpressionMultiply, -1400, 160)
+    link(centered, "", jitter, "A")
+    link(amp, "", jitter, "B")
+    boiled = expr(m, unreal.MaterialExpressionAdd, -1300, 300)
+    link(uv_t, "", boiled, "A")
+    link(jitter, "", boiled, "B")
+    return boiled
+
+
 def build_clay_master(tex, path=paths.M_CLAY_MASTER, normal_mode="bc5_uv"):
     if normal_mode not in NORMAL_MODES:
         raise ValueError(f"normal_mode must be one of {NORMAL_MODES}, got {normal_mode!r}")
@@ -218,6 +261,8 @@ def build_clay_master(tex, path=paths.M_CLAY_MASTER, normal_mode="bc5_uv"):
     uv_t = expr(m, unreal.MaterialExpressionMultiply, -1700, 340)
     link(uv, "", uv_t, "A")
     link(tiling_rg, "", uv_t, "B")
+    m.set_editor_property("has_pixel_animation", True)
+    uv_t = _boil_uv(m, uv_t, stop_motion_collection())
     strength = scalar(m, "FingerprintStrength", 0.7, -1500, 520, "Fingerprint")
 
     height, tile = _height(m, tex, uv_t, normal_mode)

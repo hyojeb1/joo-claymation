@@ -1,3 +1,5 @@
+import math
+
 import unreal
 
 from claylab import paths
@@ -152,13 +154,28 @@ def build_char_lab(mats, map_path=paths.MAP_CHAR_LAB):
 RENDER_LAGS_ONE_POSE_EVALUATION = 2
 
 
-def set_walk_pose(t):
+def set_pose(anim_path, t):
     c = find(paths.ACTOR_MANNY).skeletal_mesh_component
     c.set_update_animation_in_editor(True)
-    anim = unreal.load_asset(paths.ANIM_WALK)
+    anim = unreal.load_asset(anim_path)
     for _ in range(RENDER_LAGS_ONE_POSE_EVALUATION):
         c.override_animation_data(anim, True, False, t, 1.0)
         c.set_position(t, False)
+
+
+def set_walk_pose(t):
+    set_pose(paths.ANIM_WALK, t)
+
+
+def bone_location(bone):
+    return find(paths.ACTOR_MANNY).skeletal_mesh_component.get_socket_location(bone)
+
+
+def joint_bend_degrees(parent, joint, child):
+    a, b, c = (bone_location(n) for n in (parent, joint, child))
+    u, v = b - a, c - b
+    cos = u.dot(v) / max(u.length() * v.length(), 1e-6)
+    return math.degrees(math.acos(max(-1.0, min(1.0, cos))))
 
 
 def set_char_material(mi):

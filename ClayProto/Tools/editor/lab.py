@@ -8,12 +8,20 @@
   pose <seconds>                freeze Manny's walk cycle
   charmat uv|tri                assign MI_Char_UV or MI_Char_TRI to Manny
   translate <dy_cm>             move all lab actors on +Y (texture-swim test)
+  bendscan <anim> <a> <b> <c>   bend angle at bone b over the clip; anim = walk|idle|land|attack
+  jointshot <anim> <t> <bone> <dist_cm> <out_dir> <png>
+                                pose, then capture a close-up aimed at a bone
+  boil <step>                   set MPC StopMotionStep in the editor world
+  stepmeasure <mode> <seconds> <out_csv> [max_fps]
+                                PIE: log hand_r every frame; mode = linear|step|uro|uro_step|tick
 Every command prints "<COMMAND>_OK" on success and raises on failure.
 """
 import json
 import sys
 
-from claylab import capture, materials, paths, scene
+import unreal
+
+from claylab import capture, materials, paths, scene, stepmeasure
 
 
 def cmd_build(stats_json):
@@ -58,6 +66,39 @@ def cmd_charmat(which):
 
 def cmd_translate(dy):
     scene.translate_rig(float(dy))
+
+
+ANIMS = {"walk": paths.ANIM_WALK, "idle": paths.ANIM_IDLE, "land": paths.ANIM_LAND, "attack": paths.ANIM_ATTACK}
+
+
+def cmd_bendscan(anim, a, b, c, steps="30"):
+    length = unreal.load_asset(ANIMS[anim]).get_play_length()
+    best = (0.0, -1.0)
+    for i in range(int(steps) + 1):
+        t = length * i / int(steps)
+        scene.set_pose(ANIMS[anim], t)
+        deg = scene.joint_bend_degrees(a, b, c)
+        best = max(best, (deg, t))
+        print(f"BEND {anim} t={t:.3f} {b}={deg:.1f}")
+    print(f"BEND_MAX {anim} {b} {best[0]:.1f}deg at t={best[1]:.3f} (clip {length:.3f}s)")
+
+
+def cmd_jointshot(anim, t, bone, dist_cm, out_dir, png):
+    scene.set_pose(ANIMS[anim], float(t))
+    target = scene.bone_location(bone)
+    d = float(dist_cm)
+    eye = target + unreal.Vector(-d, -0.35 * d, 0.15 * d)
+    capture.capture_view(eye, scene.look_at((eye.x, eye.y, eye.z), (target.x, target.y, target.z)), 30.0, out_dir, png)
+
+
+def cmd_boil(step):
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    unreal.MaterialLibrary.set_scalar_parameter_value(
+        world, unreal.load_asset(paths.MPC_STOP_MOTION), paths.STOP_MOTION_STEP, float(step))
+
+
+def cmd_stepmeasure(mode, seconds, out_csv, max_fps="60"):
+    stepmeasure.start(mode, float(seconds), out_csv, int(max_fps))
 
 
 COMMANDS = {name[4:]: fn for name, fn in globals().items() if name.startswith("cmd_")}
