@@ -267,3 +267,25 @@ def build_phase2_lab(mats, approach):
         cine_camera(label, loc, target, tag=paths.TAG_CHAR)
     make_game_view("P2_Mid")
     levels.save_current_level()
+
+
+def build_fly_lab(mats, map_path=paths.MAP_DUMBO_FLY):
+    open_clean_map(map_path)
+    build_rig(mats)
+    actors.destroy_actor(find("Lab_Wall"))
+    sun = spawn(unreal.DirectionalLight, (0, 0, 500), (0, -40, 30), "Fly_Sun")
+    sun.light_component.set_intensity(4.0)
+    sun.light_component.set_light_color(unreal.LinearColor(1.0, 0.95, 0.88, 1.0))
+    for i, x in enumerate(range(-900, 1201, 300)):
+        for side in (-1, 1):
+            mesh_actor(paths.baked(paths.SM_COLUMN), (x, side * 260, 0), (0.25, 0.25, 0.25), mats.p2_a,
+                       f"Fly_Column_{i}_{'L' if side < 0 else 'R'}")
+    flyer = spawn(unreal.ClayFlyerCharacter, (-600, 0, 150), label=paths.ACTOR_FLYER, tag=paths.TAG_CHAR)
+    flyer.tags = [paths.TAG_CHAR, "StopMotion"]
+    mesh = flyer.get_editor_property("mesh")
+    mesh.set_skeletal_mesh_asset(unreal.load_asset(paths.SKM_DUMBO))
+    for i in range(mesh.get_num_materials()):
+        mesh.set_material(i, mats.p2_c_char)
+    mesh.set_lighting_channels(True, True, False)
+    flyer.set_editor_property("loop_animation", unreal.load_asset(paths.ANIM_DUMBO_EAR_FLAP))
+    levels.save_current_level()

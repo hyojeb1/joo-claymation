@@ -129,3 +129,44 @@ def start(mode, seconds, out_csv, max_fps, anim_path=paths.ANIM_WALK, speed_cm_s
     _show_editor_windows()
     state["handle"] = unreal.register_slate_post_tick_callback(on_tick)
     levels.editor_request_begin_play()
+
+
+def start_flyer(seconds, out_csv, max_fps, direction=(1.0, 0.0, 0.0)):
+    mpc = unreal.load_asset(paths.MPC_STOP_MOTION)
+    state = {"rows": [], "t0": None, "flyer": None, "handle": None, "bones": None}
+
+    def on_tick(delta):
+        world = editor.get_game_world()
+        if world is None:
+            return
+        if state["flyer"] is None:
+            found = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.ClayFlyerCharacter)
+            if not found:
+                return
+            flyer = found[0]
+            flyer.set_autopilot(unreal.Vector(*direction))
+            _console(world, (f"t.MaxFPS {max_fps}",))
+            state["flyer"] = flyer
+            state["bones"] = _probe_bones(flyer.get_editor_property("mesh"))
+            return
+        now = unreal.GameplayStatics.get_real_time_seconds(world)
+        if state["t0"] is None:
+            state["t0"] = now
+        flyer = state["flyer"]
+        px, py, pz = _probe(flyer.get_editor_property("mesh"), state["bones"])
+        a = flyer.get_actor_location()
+        c = flyer.get_editor_property("follow_camera").get_world_location()
+        boil = unreal.MaterialLibrary.get_scalar_parameter_value(world, mpc, paths.STOP_MOTION_STEP)
+        state["rows"].append((now - state["t0"], delta, px, py, pz, boil, a.x, c.x, c.y, c.z))
+        if now - state["t0"] >= seconds:
+            unreal.unregister_slate_post_tick_callback(state["handle"])
+            _console(world, ("t.MaxFPS 0",))
+            levels.editor_request_end_play()
+            with open(out_csv, "w", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(("t", "delta", "x", "y", "z", "boil_step", "actor_x", "cam_x", "cam_y", "cam_z"))
+                w.writerows(state["rows"])
+
+    _show_editor_windows()
+    state["handle"] = unreal.register_slate_post_tick_callback(on_tick)
+    levels.editor_request_begin_play()

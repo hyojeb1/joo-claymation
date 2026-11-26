@@ -5,6 +5,7 @@
   p2 <A|B|C> [out_dir]          Phase 2 map L_P2_<X> (rock, sphere, Dumbo, column) + near/mid/far captures
   flyclip <out_dir> <hybrid|stop|smooth> [seconds] [fps] [speed]
                                 Dumbo flies across Char_Camera; frame sequence <cond>_0000.png
+  fly                           L_DumboFly: AClayFlyerCharacter Dumbo (keyboard WASD/EQ in PIE) + reference columns
   bake                          C meshes: PN tessellation + Perlin bulge for rock / column / sphere
   import_props                  import SourceArt/Models rock (FBX) + column (GLB) as static meshes
   import_dumbo                  import C:/Dev/Dumbo-UE Dumbo.fbx (skeletal) + Dumbo_EarFlap.fbx (anim)
@@ -17,6 +18,8 @@
   bendscan <anim> <a> <b> <c>   bend angle at bone b over the clip; anim = walk|idle|land|attack
   jointshot <anim> <t> <bone> <dist_cm> <out_dir> <png>
                                 pose, then capture a close-up aimed at a bone
+  flymeasure <seconds> <out_csv> [max_fps]
+                                PIE on L_DumboFly: autopilot +X, log pose / boil / actor / camera per frame
   boil <step>                   set MPC StopMotionStep in the editor world
   stepmeasure <mode> <seconds> <out_csv> [max_fps] [anim] [speed_cm_s]
                                 PIE: log pose probe + MPC step every frame; mode = linear|step|uro|uro_step|tick|clock
@@ -102,8 +105,12 @@ def cmd_flyclip(out_dir, condition, seconds="2", fps="60", speed_cm_s="150"):
     print("FRAMES", condition, len(frames))
 
 
+def cmd_fly():
+    scene.build_fly_lab(materials.load_lab_materials())
+
+
 def cmd_open(which):
-    maps = {"sphere": paths.MAP_SPHERE_LAB, "char": paths.MAP_CHAR_LAB, "dumbo": paths.MAP_DUMBO_LAB}
+    maps = {"sphere": paths.MAP_SPHERE_LAB, "char": paths.MAP_CHAR_LAB, "dumbo": paths.MAP_DUMBO_LAB, "fly": paths.MAP_DUMBO_FLY}
     scene.load_map(maps[which])
 
 
@@ -156,6 +163,10 @@ def cmd_jointshot(anim, t, bone, dist_cm, out_dir, png):
     d = float(dist_cm)
     eye = target + unreal.Vector(-d, -0.35 * d, 0.15 * d)
     capture.capture_view(eye, scene.look_at((eye.x, eye.y, eye.z), (target.x, target.y, target.z)), 30.0, out_dir, png)
+
+
+def cmd_flymeasure(seconds, out_csv, max_fps="60"):
+    stepmeasure.start_flyer(float(seconds), out_csv, int(max_fps))
 
 
 def cmd_boil(step):

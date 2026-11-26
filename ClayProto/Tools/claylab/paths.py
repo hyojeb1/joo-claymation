@@ -7,6 +7,7 @@ TEXTURES = f"{ROOT}/Textures"
 MAP_SPHERE_LAB = f"{ROOT}/Maps/L_ClaySphereLab"
 MAP_CHAR_LAB = f"{ROOT}/Maps/L_CharLab"
 MAP_DUMBO_LAB = f"{ROOT}/Maps/L_DumboLab"
+MAP_DUMBO_FLY = f"{ROOT}/Maps/L_DumboFly"
 
 M_CLAY_MASTER = f"{MATERIALS}/M_Clay_Master"
 M_BACKDROP = f"{MATERIALS}/M_LabBackdrop"
@@ -54,6 +55,7 @@ CAM_CHAR_CLOSE = "Char_Camera_Close"
 ACTOR_SPHERE = "Clay_Sphere"
 ACTOR_CHAR = "Lab_Character"
 ACTOR_CAPTURE = "Lab_Capture"
+ACTOR_FLYER = "Fly_Dumbo"
 
 _SOURCE_ART = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "SourceArt"))
 TEXTURE_SETS = {
