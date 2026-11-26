@@ -1,0 +1,15 @@
+# Images / source art -> LFS
+*.png    filter=lfs diff=lfs merge=lfs -text
+*.jpg    filter=lfs diff=lfs merge=lfs -text
+*.exr    filter=lfs diff=lfs merge=lfs -text
+*.tga    filter=lfs diff=lfs merge=lfs -text
+*.psd    filter=lfs diff=lfs merge=lfs -text
+*.fbx    filter=lfs diff=lfs merge=lfs -text
+# Text
+*.md     text eol=lf
+*.py     text eol=lf
+*.ini    text eol=crlf
+*.cs     text eol=crlf
+*.h      text eol=crlf
+*.cpp    text eol=crlf
+*.uproject text eol=crlf

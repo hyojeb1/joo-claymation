@@ -1,0 +1,54 @@
+# Agent F 참고 URL
+
+- [Blender Clay Stop Motion Shader Tutorial (SouthernShotty, YouTube)](https://www.youtube.com/watch?v=wTu3Xssw67Q) — 제목, 설명란(Blender 2.8 명시, Patreon/Clay Doh/cgbookcase 링크), 챕터 9개, 공개일 2019-10-24, 길이, 조회수 직접 파싱. 자막 본문은 다운로드 실패 / 접근일 2026-11-23
+- [cgbookcase — Fingerprints 01](https://www.cgbookcase.com/textures/fingerprints-01) — 영상 설명란의 무료 지문 텍스처, 1K/2K/3K 타일링 텍스처 확인. 라이선스 문구는 미확인 / 접근일 2026-11-23
+- [Clay Doh — Tools & Shaders (Superhive/Blender Market)](https://blendermarket.com/products/claydoh) — Principled BSDF 기반, UV 불필요, fingerprints/cracks/stop-motion 기능 설명 확인 / 접근일 2026-11-23
+- [Blender 4.0 Release Notes: Shading & Texturing](https://wiki.blender.org/release_notes/4.0/shading/) — Noise Texture에 Normalize·Lacunarity 추가, "fractal Perlin noise" 설명. Principled BSDF 개편 확인 / 접근일 2026-11-23
+- [Blender 4.1 Release Notes: Nodes & Physics](https://developer.blender.org/docs/release_notes/4.1/nodes_physics/) — Musgrave Texture가 확장된 Noise Texture로 대체됨 확인 / 접근일 2026-11-23
+- [Blender Manual — Noise Texture Node (latest)](https://docs.blender.org/manual/en/latest/render/shader_nodes/textures/noise.html) — Detail/Roughness/Lacunarity/Normalize, fBM 등 fractal 타입 확인 / 접근일 2026-11-23
+- [Blender Manual 4.2 — Legacy Textures Introduction](https://docs.blender.org/manual/en/4.2/render/materials/legacy_textures/introduction.html) — Noise Basis 중 Improved Perlin / Original Perlin 존재 (검색 스니펫) / 접근일 2026-11-23
+- [Blender Manual — Clouds (legacy texture)](https://docs.blender.org/manual/en/latest/render/materials/legacy_textures/types/clouds.html) — Clouds=Perlin noise, Noise Basis 설정 확인 / 접근일 2026-11-23
+- [Blender Manual 4.2 — Bump Node](https://docs.blender.org/manual/en/4.2/render/shader_nodes/vector/bump.html) — Strength/Distance/Height/Normal, Invert("displace into the surface") 확인 / 접근일 2026-11-23
+- [Blender Manual 4.5 — Bump Node](https://docs.blender.org/manual/en/4.5/render/shader_nodes/vector/bump.html) — Filter Width 입력 추가 (검색 스니펫) / 접근일 2026-11-23
+- [Blender Manual — Displace Modifier](https://docs.blender.org/manual/en/latest/modeling/modifiers/deform/displace.html) — Texture/Midlevel/Strength/Vertex Group 정의 확인 / 접근일 2026-11-23
+- [Blender Manual — F-Curve Modifiers](https://docs.blender.org/manual/en/latest/editors/graph_editor/fcurves/modifiers.html) — Stepped Interpolation 모디파이어(Step Size/Offset/Start/End) 정의 확인 / 접근일 2026-11-23
+- [Blender Python API — FModifierStepped](https://docs.blender.org/api/4.0/bpy.types.FModifierStepped.html) — frame_step 등 속성 (검색 스니펫) / 접근일 2026-11-23
+- [UE 5.8 Release Notes](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-5-8-release-notes) — 정식 출시, MegaLights Production Ready, Lumen Lite, Substrate Toon Shading(Experimental) (Cloudflare 때문에 직접 열람 불가, 검색 인덱스 발췌로 확인) / 접근일 2026-11-23
+- [Unreal Engine 5.8 is now available (Epic news)](https://www.unrealengine.com/en-US/news/unreal-engine-5-8-is-now-available) — 5.8 출시 공지 (검색 스니펫) / 접근일 2026-11-23
+- [CG Channel — 5 key features in UE 5.8](https://www.cgchannel.com/2026/06/see-5-key-features-for-cg-artists-in-unreal-engine-5-8/) — 5.8 출시 시점(2026-06) 보도 (검색 스니펫) / 접근일 2026-11-23
+- [UE Docs — Bump Mapping without Tangent Space](https://dev.epicgames.com/documentation/en-us/unreal-engine/bump-mapping-without-tangent-space-in-unreal-engine) — PerturbNormalHQ 3샘플, Tangent Space Normal=false 요구, PreparePerturbNormalHQ (검색 인덱스 발췌) / 접근일 2026-11-23
+- [UE Docs — Using Bump Offset](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-bump-offset-in-unreal-engine) — BumpOffset=parallax, height 필요 (검색 스니펫) / 접근일 2026-11-23
+- [Blender devtalk — Rewriting node bump in unreal material graph](https://devtalk.blender.org/t/rewriting-node-bump-in-unreal-material-graph/25680) — NormalFromHeightmap은 Texture2D 전용, PerturbNormalLQ는 엔진 콘텐츠 표시 필요 (커뮤니티, 검색 스니펫) / 접근일 2026-11-23
+- [UE 4.26 Python API — NoiseFunction](https://docs.unrealengine.com/4.26/en-US/PythonAPI/class/NoiseFunction.html) — Noise 함수별 instruction 수 (버전차 4.26) / 접근일 2026-11-23
+- [UE API — ENoiseFunction](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/ENoiseFunction) — Noise 함수 열거형 (검색 스니펫) / 접근일 2026-11-23
+- [UE 4.27 API — ENoiseFunction](https://docs.unrealengine.com/4.27/API/Runtime/Engine/Materials/ENoiseFunction/index.html) — Gradient 3D가 예전 "Perlin" 라벨이었다는 언급 (검색 스니펫, 버전차) / 접근일 2026-11-23
+- [Epic Tech Blog — Getting the most out of noise in UE4](https://www.unrealengine.com/en-US/tech-blog/getting-the-most-out-of-noise-in-ue4) — Fast Gradient 3D Texture가 가장 빠름, 반복 패턴 문제 (검색 스니펫) / 접근일 2026-11-23
+- [UE Forum — Material Noise node produces values out of range](https://forums.unrealengine.com/t/material-noise-node-produces-values-out-of-range/312994) — Levels>1일 때 OutputMax 초과 보고 (커뮤니티) / 접근일 2026-11-23
+- [UE Docs — Creating Animation Keyframes](https://dev.epicgames.com/documentation/en-us/unreal-engine/creating-animation-keyframes-in-unreal-engine) — Cubic(Auto)/Linear/Constant 보간, 단축키 1~5 (검색 인덱스 발췌) / 접근일 2026-11-23
+- [UE API — EAnimInterpolationType](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/EAnimInterpolationType) — Linear/Step (검색 인덱스 발췌) / 접근일 2026-11-23
+- [UE Forum — Set Animation Interpolation Type for a Stepped Animation Look](https://forums.unrealengine.com/t/set-animation-interpolation-type-for-a-stepped-animation-look/156453) — Step 설정 위치, URO 켜면 Step이 깨진다는 보고 (커뮤니티) / 접근일 2026-11-23
+- [UE Forum — Nanite Displacement bugged in UE 5.8](https://forums.unrealengine.com/t/nanite-displacement-bugged-in-exact-same-landscape-in-ue-5-8-but-not-in-ue-5-7/2739815) — 5.8 Landscape Nanite displacement 회귀 보고 (커뮤니티, 검색 스니펫) / 접근일 2026-11-23
+- [Post Magazine — Animation: Wallace & Gromit – Vengeance Most Fowl](https://www.postmagazine.com/Publications/Post-Magazine/2024/November-December-2024/Animation-I-Wallace-Gromit-Vengeance-Most-Fowl-I.aspx) — Will Becher 인터뷰: on twos, 초당 12동작, 카메라 24, "one-and-a-half" 보정, 주 4.2초 직접 확인 / 접근일 2026-11-23
+- [KCL — In the age of AI, Wallace and Gromit's claymation style…](https://www.kcl.ac.uk/news/comment-in-the-age-of-ai-wallace-and-gromits-claymation-style-remains-a-festive-favourite) — 지문이 "accidentally pressed"라는 서술, Newplast 2023년 3월 폐업 직접 확인 / 접근일 2026-11-23
+- [Science and Media Museum — Surprising stories about Aardman](https://blog.scienceandmediamuseum.org.uk/surprising-stories-about-aardman-animations/) — Lewis Newplast 사용, 지문 의도적 유지 (검색 스니펫만, 본문 접근 실패) / 접근일 2026-11-23
+- [British Cinematographer — Dave Alex Riddett BSC / Vengeance Most Fowl](https://britishcinematographer.co.uk/?p=118873) — Gromit 일부 실리콘 제작 (검색 스니펫만, 본문 접근 실패) / 접근일 2026-11-23
+- [Christian Science Monitor (1998) — 2-D vs. 3-D Animation](https://csmonitor.com/1998/0512/051298.home.home.2.html) — 클레이 인형 초당 12회(2프레임마다) 이동 (검색 스니펫) / 접근일 2026-11-23
+- [Skwigly — Aardman Week Features](https://skwigly.co.uk/aardman-week-features) — Wallace & Gromit 애니메이션이 대부분 on twos (검색 스니펫) / 접근일 2026-11-23
+
+## 교차검증(2026-11-23) 추가 URL
+- [UE Python API — CurveEditorBakeFilter](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/CurveEditorBakeFilter) — bake_interval(FrameNumber), bake_interval_in_seconds 대체값 (검색 인덱스) / 접근일 2026-11-23
+- [UE 4.26 API — UCurveEditorBakeFilter](https://docs.unrealengine.com/4.26/API/Editor/CurveEditor/Filters/UCurveEditorBakeFilter/index.html) — BakeInterval, bUseSnapRateForInterval (버전차 4.26, 검색 스니펫) / 접근일 2026-11-23
+- [UE Docs — Animation Curve Editor](https://dev.epicgames.com/documentation/en-us/unreal-engine/animation-curve-editor-in-unreal-engine) — Filter Tool(Bake/Simplify) (검색 인덱스) / 접근일 2026-11-23
+- [UE Forum — Curve Editor Filters - Bake](https://forums.unrealengine.com/t/curve-editor-filters-bake/2627713) — Bake Interval 동작 이상 보고 (커뮤니티) / 접근일 2026-11-23
+- [UE API — EShadowCacheInvalidationBehavior](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/EShadowCacheInvalidationBehavior) — Auto/Rigid/Static, WPO 기반 VSM 캐시 무효화 (검색 인덱스) / 접근일 2026-11-23
+- [UE Forum — VSM Cached Page mode in 5.8](https://forums.unrealengine.com/t/vsm-cached-page-mode-in-5-8/2843727) — 5.8 VSM 캐시 논의 (리뷰 제시, 검색 결과 목록에서만 확인) / 접근일 2026-11-23
+- [UE Docs — Ray Tracing Performance Guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/ray-tracing-performance-guide-in-unreal-engine) — HWRT 기본 WPO 무시, Evaluate World Position Offset opt-in, BLAS 재빌드 비용 (검색 인덱스) / 접근일 2026-11-23
+- [UE Docs — Texturing Material Functions](https://dev.epicgames.com/documentation/en-us/unreal-engine/texturing-material-functions-in-unreal-engine) — WorldAlignedTexture 입력(TextureObject 등)·출력(XY/Z/XYZ Texture) (검색 인덱스, zh/ja/ko 발췌) / 접근일 2026-11-23
+- [UE Python API — NoiseFunction](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/NoiseFunction) — "Formerly labeled as Perlin noise" 항목 귀속 재확인 (검색 스니펫) / 접근일 2026-11-23
+- [UE Docs — Engine Tick vs Sequencer FPS (Setting your display rate)](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-your-display-rate) — Display Rate/Tick Resolution, 오프라인 출력에 Display Rate 사용 (검색 인덱스) / 접근일 2026-11-23
+- [UE Docs — Cinematic Rendering Image Quality Settings](https://dev.epicgames.com/documentation/en-us/unreal-engine/cinematic-rendering-image-quality-settings-in-unreal-engine) — MRQ Use Custom Frame Rate / Output Frame Rate (검색 인덱스) / 접근일 2026-11-23
+- [UE Forum — MRQ stops writing frames after first shot when changing Sequencer FPS](https://forums.unrealengine.com/t/movie-render-queue-stops-writing-frames-after-first-shot-when-changing-sequencer-fps-ue-5-7/2677837) — 5.7~5.8 비30fps MRQ 버그 보고 (커뮤니티) / 접근일 2026-11-23
+- [UE Docs — Procedurals Material Functions](https://dev.epicgames.com/documentation/en-us/unreal-engine/procedurals-material-functions-in-unreal-engine) — NormalFromHeightmap 수록 (리뷰 제시, 직접 미재확인) / 접근일 2026-11-23
+- [UE Python API — ShadowCacheInvalidationBehavior](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/ShadowCacheInvalidationBehavior) — Auto 모드가 WPO 머티리얼·트랜스폼 변경으로 무효화, Rigid/Static 억제 (X-01, 검색 인덱스) / 접근일 2026-11-23
+- [UE Forum — WPO causes shadow glitches when rendering with VSM using caching](https://forums.unrealengine.com/t/wpo-causes-shadow-glitches-when-rendering-with-vsm-using-caching-default/2707254) — Max WPO Displacement는 캐시 무효화와 무관하다는 답변 (X-01, 커뮤니티) / 접근일 2026-11-23
+- [UE Forum — How can I convert height to normal in material?](https://forums.unrealengine.com/t/how-can-i-convert-height-to-normal-in-material/52075) — NormalFromHeightmap은 Texture2D만 받음, 스칼라에는 PerturbNormalHQ (X-04, 커뮤니티) / 접근일 2026-11-23
