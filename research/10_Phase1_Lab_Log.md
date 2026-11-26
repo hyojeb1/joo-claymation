@@ -190,6 +190,23 @@
 
 **게임 본편 아이디어 (사용자 제안, Phase 2 이후 후보):** "점토에 지문을 묻힌다" — 지문을 무작위 텍스처가 아니라 *애니메이터가 포즈를 만들려고 손댄 흔적*으로 다룬다. 스텝마다 본 회전 변화가 큰 부위에 새 자국을 남기고, 그 부위만 boiling시킨다. 런타임 자국 기록(데칼/RVT)의 비용 검증이 필요하다. boiling v0의 "전체가 한 방향으로 이동" 한계도 함께 해결된다.
 
+## 6.10 텍스처 확정 + 프레임 예산 실측 (2026-11-27)
+
+**텍스처:** 웹 조사(서브 에이전트) 결과, "실제 점토 지문 + height/normal + 타일링 + CC0"를 모두 갖춘 에셋은 없었다. ambientCG `Fingerprints001`(CC0)의 노멀맵은 거의 평평했다(유리면 지문 얼룩이라 눌림이 없음). 대신 Opacity 맵의 얼룩 모양을 눌림 깊이로 바꿔(`convert_ambientcg.py`, DENT 6px, 1px 블러) height/normal을 만들었다. **사용자 판정: ambientCG 쪽이 확실히 좋다 → 기본 텍스처 세트로 확정**(`lab.py build`의 기본값 `ambientcg`).
+
+**프레임 예산 (`perf_run.py`):** standalone `-game`(에디터 바이너리, Development, 비쿠킹), 2560×1440 내부 렌더(1920×1080 창 + `r.ScreenPercentage 133.333`; 모니터가 1080p라 1440p 창을 띄울 수 없음), `scalability 2`(High), VSync·FPS 상한 끔, CSV 프로파일러 1200프레임 중 앞 400프레임(셰이더 컴파일 히치) 제외. GPU: RTX 3070 Ti, CPU: Ryzen 7 5800. 측정 중에는 에디터를 종료했다.
+
+| 장면 | Frame 중앙값 / p95 | GPU | Game Thread | 예산 16.7ms |
+|---|---|---|---|---|
+| L_ClaySphereLab (구 3개) | 11.33 / 12.47 ms | 10.46 ms | 1.75 ms | ✅ 여유 5.4 ms |
+| L_CharLab (Manny 1체) | 11.26 / 12.62 ms | 10.39 ms | 2.07 ms | ✅ 여유 5.4 ms |
+
+- GPU 상위 패스: **Lights 4.5~5.0ms**(RectLight 3개의 VSM 그림자), TSR 1.6~2.1ms, DeferredLighting 0.5~1.3ms, ShadowDepths 0.4~0.8ms. **점토 머티리얼이 그려지는 BasePass는 0.18~0.24ms**로 작다. 비용은 머티리얼이 아니라 라이팅 리그에서 나온다.
+- 한계: 패키지 빌드가 아니고, 내부 해상도를 업스케일 대신 다운샘플로 맞췄으며, 캐릭터는 정지 포즈 1체다. Motion Blur가 켜져 있다(0.13ms, 07 규약은 0).
+- 함정: Git Bash가 `/Game/...` 인자를 `C:/Program Files/Git/Game/...`로 바꿔 맵 로드가 실패했다(→ Python `subprocess`로 실행). CSV는 프로젝트가 아니라 `%LOCALAPPDATA%/UnrealEngine/5.8/Saved/Profiling/CSV`에 저장된다. 이벤트가 있는 행은 끝에 열이 하나 더 붙는다.
+
+**Phase 1 완료 판정:** 룩(사용자 판정, ambientCG) ✅ + 프레임 예산(1440p High 60fps 대비 여유 5.4ms) ✅ → **Phase 1 완료**.
+
 ## 7. 남은 Phase 1 항목
 
 - [x] T-BUMP: BC5 / NormalFromHeightmap / PerturbNormalHQ / LQ 비교 (지문 Height 동일 소스)
@@ -199,4 +216,4 @@
 - [x] 12Hz 포즈 스텝 (T-STEP 실측, §6.7)
 - [x] boiling v0 (MPC `StopMotionStep` + C++ 시계, §6.8)
 - [ ] 후속: 포즈 스텝을 전역 시계에 위상 동기 (Phase 3-2), boiling 영역별 오프셋 (v1), TSR 영상 평가
-- [ ] Phase 1 완료 판정: 블라인드 리뷰 "점토로 인식" + `stat unit` 프레임 예산 (사람 판단 필요)
+- [x] Phase 1 완료 판정: 룩(사용자 판정) + 프레임 예산 1440p High 60fps 통과 (§6.10)

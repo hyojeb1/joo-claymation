@@ -87,6 +87,10 @@ def cine_camera(label, loc, target, tag=paths.TAG_RIG, focal_mm=50.0):
     return a
 
 
+def make_game_view(camera_label):
+    find(camera_label).set_editor_property("auto_activate_for_player", unreal.AutoReceiveInput.PLAYER0)
+
+
 def fixed_exposure(bias):
     ppv = spawn(unreal.PostProcessVolume, (0, 0, 0), label="Lab_PostProcess")
     ppv.set_editor_property("unbound", True)
@@ -133,6 +137,7 @@ def build_sphere_lab(mats, map_path=paths.MAP_SPHERE_LAB):
     mesh_actor(sphere, (0, -170, 60), (1.2, 1.2, 1.2), mats.terracotta, paths.ACTOR_SPHERE)
     mesh_actor(sphere, (0, 0, 33), (1.3, 1.3, 0.66), mats.beige, "Clay_Squashed")
     mesh_actor(sphere, (0, 170, 70), (0.18, 0.75, 1.4), mats.green, "Clay_ThinEar", rot=(0, 0, 20))
+    make_game_view(paths.CAM_LAB)
     levels.save_current_level()
 
 
@@ -148,6 +153,7 @@ def build_char_lab(mats, map_path=paths.MAP_CHAR_LAB):
     set_walk_pose(0.0)
     cine_camera(paths.CAM_CHAR, (-520, 0, 110), (0, 0, 95), tag=paths.TAG_CHAR)
     cine_camera(paths.CAM_CHAR_CLOSE, (-170, -60, 100), (0, 0, 85), tag=paths.TAG_CHAR)
+    make_game_view(paths.CAM_CHAR)
     levels.save_current_level()
 
 

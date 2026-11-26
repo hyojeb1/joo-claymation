@@ -442,7 +442,7 @@ def make_mi(name, parent, vectors=None, scalars=None):
 LabMaterials = namedtuple("LabMaterials", "master backdrop bump terracotta beige green char_uv char_tri")
 
 
-def build_all(texture_set="generated"):
+def build_all(texture_set="ambientcg"):
     tex = import_fingerprint_textures(texture_set)
     master = build_clay_master(tex)
     bump = {mode: build_clay_master(tex, paths.bump_material(mode), mode) for mode in NORMAL_MODES}
