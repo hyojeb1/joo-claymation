@@ -50,7 +50,14 @@ def import_dumbo():
     anim_ui.import_textures = False
     anim_ui.mesh_type_to_import = unreal.FBXImportType.FBXIT_ANIMATION
     anim_ui.skeleton = mesh.skeleton
+    if eal.does_asset_exist(paths.ANIM_DUMBO_EAR_FLAP):
+        eal.delete_asset(paths.ANIM_DUMBO_EAR_FLAP)
     imported += _import([_legacy_fbx_task(os.path.join(src, "Dumbo_EarFlap.fbx"), paths.DUMBO_DIR, anim_ui)])
+    eal.save_directory(paths.DUMBO_DIR, only_if_is_dirty=False, recursive=True)
+    if not unreal.load_asset(paths.SKM_DUMBO).skeleton:
+        raise RuntimeError("Dumbo skeleton missing after import")
+    if not unreal.load_asset(paths.ANIM_DUMBO_EAR_FLAP).get_editor_property("skeleton"):
+        raise RuntimeError("Dumbo_EarFlap imported without a skeleton")
     return imported
 
 
