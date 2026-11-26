@@ -10,6 +10,8 @@ MAP_DUMBO_LAB = f"{ROOT}/Maps/L_DumboLab"
 
 M_CLAY_MASTER = f"{MATERIALS}/M_Clay_Master"
 M_BACKDROP = f"{MATERIALS}/M_LabBackdrop"
+M_CLAY_PROCEDURAL = f"{MATERIALS}/M_Clay_Procedural"
+M_CLAY_HYBRID_CHAR = f"{MATERIALS}/M_Clay_Hybrid_Char"
 MPC_STOP_MOTION = f"{MATERIALS}/MPC_StopMotion"
 STOP_MOTION_STEP = "StopMotionStep"
 M_BUMP_DIR = f"{MATERIALS}/Bump"
@@ -23,6 +25,18 @@ ANIM_IDLE = f"{ANIMS}/MM_Idle"
 ANIM_LAND = f"{ANIMS}/Jump/MM_Land"
 ANIM_ATTACK = f"{ANIMS}/Attack/MM_Attack_01"
 ANIM_WALK_STEP = f"{ROOT}/Anims/A_Walk_Step"
+
+PROPS_DIR = f"{ROOT}/Props"
+SM_ROCK = f"{PROPS_DIR}/rock_07_LOD0"
+SM_COLUMN = f"{PROPS_DIR}/column/StaticMeshes/SM_Column"
+BAKED_DIR = f"{PROPS_DIR}/Baked"
+
+
+def baked(src_path):
+    return f"{BAKED_DIR}/{src_path.rsplit('/', 1)[1]}_Clay"
+
+
+MODELS_SOURCE_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "SourceArt", "Models"))
 
 DUMBO_SOURCE_DIR = r"C:\Dev\Dumbo-UE"
 DUMBO_DIR = f"{ROOT}/Characters/Dumbo"

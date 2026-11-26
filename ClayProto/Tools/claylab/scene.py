@@ -55,7 +55,8 @@ def mesh_actor(mesh_path, loc, scale, mat, label, rot=(0, 0, 0), bounce=True):
     a = spawn(unreal.load_asset(mesh_path), loc, rot, label)
     a.set_actor_scale3d(unreal.Vector(*scale))
     c = a.static_mesh_component
-    c.set_material(0, mat)
+    for i in range(c.get_num_materials()):
+        c.set_material(i, mat)
     c.set_lighting_channels(True, bounce, False)
     return a
 
@@ -203,3 +204,66 @@ def translate_rig(dy):
     for a in actors.get_all_level_actors():
         if a.actor_has_tag(paths.TAG_RIG) or a.actor_has_tag(paths.TAG_CHAR):
             a.add_actor_world_offset(unreal.Vector(0, dy, 0), False, False)
+
+
+def bake_clay_mesh(src_path, dst_path, tessellation=2, bulge=0.012, waves=2.5):
+    gs = unreal
+    src = unreal.load_asset(src_path)
+    extent = src.get_bounds().box_extent
+    size = max(extent.x, extent.y, extent.z)
+    dm = unreal.DynamicMesh()
+    dm, outcome = gs.GeometryScript_AssetUtils.copy_mesh_from_static_mesh(
+        src, dm, gs.GeometryScriptCopyMeshFromAssetOptions(), gs.GeometryScriptMeshReadLOD())
+    if tessellation:
+        gs.GeometryScript_MeshSubdivide.apply_pn_tessellation(dm, gs.GeometryScriptPNTessellateOptions(), tessellation)
+    opts = gs.GeometryScriptPerlinNoiseOptions()
+    layer = opts.base_layer
+    layer.set_editor_property("magnitude", bulge * size)
+    layer.set_editor_property("frequency", waves / size)
+    opts.set_editor_property("base_layer", layer)
+    opts.set_editor_property("apply_along_normal", True)
+    gs.GeometryScript_MeshDeformers.apply_perlin_noise_to_mesh2(dm, gs.GeometryScriptMeshSelection(), opts)
+    gs.GeometryScript_Normals.recompute_normals(dm, gs.GeometryScriptCalculateNormalsOptions())
+    if eal.does_asset_exist(dst_path):
+        eal.delete_asset(dst_path)
+    create = gs.GeometryScriptCreateNewStaticMeshAssetOptions()
+    create.set_editor_property("enable_recompute_normals", False)
+    create.set_editor_property("enable_recompute_tangents", True)
+    gs.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(dm, dst_path, create)
+    eal.save_asset(dst_path)
+    return dst_path
+
+
+P2_APPROACHES = ("A", "B", "C")
+P2_CAMERAS = {"P2_Near": ((-110, -10, 85), (0, 10, 70)),
+              "P2_Mid": ((-650, 0, 150), (40, 0, 60)),
+              "P2_Far": ((-1500, 0, 260), (40, 0, 60))}
+P2_PROPS = ((paths.SM_ROCK, (40, -185, 0), (3, 3, 3), "P2_Rock"),
+            (paths.SM_SPHERE, (170, -60, 45), (0.9, 0.9, 0.9), "P2_Sphere"),
+            (paths.SM_COLUMN, (60, 190, 0), (0.3, 0.3, 0.3), "P2_Column"))
+
+
+def p2_map(approach):
+    return f"{paths.ROOT}/Maps/L_P2_{approach}"
+
+
+def build_phase2_lab(mats, approach):
+    if approach not in P2_APPROACHES:
+        raise ValueError(f"approach must be one of {P2_APPROACHES}")
+    prop_mat = mats.p2_b if approach == "B" else mats.p2_a
+    char_mat = {"A": mats.p2_a, "B": mats.p2_b, "C": mats.p2_c_char}[approach]
+    open_clean_map(p2_map(approach))
+    build_rig(mats)
+    for mesh, loc, scale, label in P2_PROPS:
+        mesh_actor(paths.baked(mesh) if approach == "C" else mesh, loc, scale, prop_mat, label)
+    ch = spawn(unreal.SkeletalMeshActor, (0, 30, 0), (0, 0, DUMBO.yaw), paths.ACTOR_CHAR, tag=paths.TAG_CHAR)
+    c = ch.skeletal_mesh_component
+    c.set_skeletal_mesh_asset(unreal.load_asset(paths.SKM_DUMBO))
+    for i in range(c.get_num_materials()):
+        c.set_material(i, char_mat)
+    c.set_lighting_channels(True, True, False)
+    set_pose(paths.ANIM_DUMBO_EAR_FLAP, 0.5)
+    for label, (loc, target) in P2_CAMERAS.items():
+        cine_camera(label, loc, target, tag=paths.TAG_CHAR)
+    make_game_view("P2_Mid")
+    levels.save_current_level()

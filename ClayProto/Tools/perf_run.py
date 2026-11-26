@@ -1,4 +1,4 @@
-"""Usage: perf_run.py <sphere|char> [frames=1200] [skip=400] -> standalone -game CSV capture, 2560x1440 internal, High, uncapped"""
+"""Usage: perf_run.py <sphere|char|p2a|p2b|p2c> [frames=1200] [skip=400] -> standalone -game CSV capture, 2560x1440 internal, High, uncapped"""
 import csv
 import glob
 import os
@@ -11,7 +11,8 @@ PROJECT_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__fi
 PROJECT = os.path.join(PROJECT_DIR, "ClayProto.uproject")
 CSV_DIRS = (os.path.join(PROJECT_DIR, "Saved", "Profiling", "CSV"),
             os.path.join(os.environ["LOCALAPPDATA"], "UnrealEngine", "5.8", "Saved", "Profiling", "CSV"))
-MAPS = {"sphere": "/Game/ClayLab/Maps/L_ClaySphereLab", "char": "/Game/ClayLab/Maps/L_CharLab"}
+MAPS = {"sphere": "/Game/ClayLab/Maps/L_ClaySphereLab", "char": "/Game/ClayLab/Maps/L_CharLab",
+        "p2a": "/Game/ClayLab/Maps/L_P2_A", "p2b": "/Game/ClayLab/Maps/L_P2_B", "p2c": "/Game/ClayLab/Maps/L_P2_C"}
 WINDOW = (1920, 1080)
 SCREEN_PERCENTAGE = 133.333
 EXEC_CMDS = ["scalability 2", f"r.ScreenPercentage {SCREEN_PERCENTAGE}", "r.VSync 0", "t.MaxFPS 0"]

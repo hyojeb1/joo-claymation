@@ -303,6 +303,9 @@ def stop_motion_collection():
         folder, name = paths.MPC_STOP_MOTION.rsplit("/", 1)
         mpc = asset_tools.create_asset(name, folder, unreal.MaterialParameterCollection,
                                        unreal.MaterialParameterCollectionFactoryNew())
+    existing = [str(q.get_editor_property("parameter_name")) for q in mpc.get_editor_property("scalar_parameters")]
+    if existing == [paths.STOP_MOTION_STEP]:
+        return mpc
     p = unreal.CollectionScalarParameter()
     p.set_editor_property("parameter_name", paths.STOP_MOTION_STEP)
     p.set_editor_property("default_value", 0.0)
@@ -339,7 +342,98 @@ def _boil_uv(m, uv_t, mpc):
     return boiled
 
 
-def build_clay_master(tex, path=paths.M_CLAY_MASTER, normal_mode="bc5_uv"):
+def _step_shifted_local_position(m, mpc, shift_cm, x, y):
+    pre = expr(m, unreal.MaterialExpressionPreSkinnedPosition, x, y)
+    step = expr(m, unreal.MaterialExpressionCollectionParameter, x, y + 80,
+                collection=mpc, parameter_name=paths.STOP_MOTION_STEP)
+    shift = expr(m, unreal.MaterialExpressionMultiply, x + 150, y + 80)
+    link(step, "", shift, "A")
+    link(vector(m, "BoilShiftCm", shift_cm, x, y + 160, "Boiling"), "", shift, "B")
+    shifted = expr(m, unreal.MaterialExpressionAdd, x + 300, y)
+    link(pre, "", shifted, "A")
+    link(shift, "", shifted, "B")
+    return shifted
+
+
+def _noise(m, pos, pos_pin, scale, levels, fn, lo, hi, x, y):
+    n = expr(m, unreal.MaterialExpressionNoise, x, y, scale=scale, levels=levels, noise_function=fn,
+             output_min=lo, output_max=hi)
+    link(pos, pos_pin, n, "World Position")
+    return n
+
+
+def _wpo_along_normal(m, noise, amp_name, amp_cm):
+    amp = scalar(m, amp_name, amp_cm, -700, 900, "Deformation")
+    k = expr(m, unreal.MaterialExpressionMultiply, -550, 860)
+    link(noise, "", k, "A")
+    link(amp, "", k, "B")
+    nrm = expr(m, unreal.MaterialExpressionVertexNormalWS, -550, 960)
+    off = expr(m, unreal.MaterialExpressionMultiply, -400, 900)
+    link(nrm, "", off, "A")
+    link(k, "", off, "B")
+    m.set_editor_property("max_world_position_offset_displacement", amp_cm)
+    link_output(off, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+
+
+def build_clay_procedural(path=paths.M_CLAY_PROCEDURAL):
+    m = _fresh_material(path)
+    m.set_editor_property("tangent_space_normal", False)
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    m.set_editor_property("has_pixel_animation", True)
+    mpc = stop_motion_collection()
+    slab = expr(m, unreal.MaterialExpressionSubstrateSlabBSDF, -300, 0)
+    gradient = unreal.NoiseFunction.NOISEFUNCTION_GRADIENT_ALU
+
+    pos_vs = _step_shifted_local_position(m, mpc, (0.7, 0.45, 0.3), -2400, 300)
+    vi = expr(m, unreal.MaterialExpressionVertexInterpolator, -2000, 300)
+    link(pos_vs, "", vi, "VS")
+
+    dent = _noise(m, vi, "PS", 0.08, 4, gradient, 0.0, 1.0, -1800, 300)
+    fine = _noise(m, vi, "PS", 1.2, 2, gradient, -1.0, 1.0, -1800, 500)
+    dent_cm = expr(m, unreal.MaterialExpressionMultiply, -1600, 300)
+    link(dent, "", dent_cm, "A")
+    link(scalar(m, "ProcDentDepthCm", 0.35, -1800, 420, "Procedural"), "", dent_cm, "B")
+    fine_cm = expr(m, unreal.MaterialExpressionMultiply, -1600, 500)
+    link(fine, "", fine_cm, "A")
+    link(scalar(m, "ProcFineDepthCm", 0.03, -1800, 620, "Procedural"), "", fine_cm, "B")
+    height = expr(m, unreal.MaterialExpressionAdd, -1450, 400)
+    link(dent_cm, "", height, "A")
+    link(fine_cm, "", height, "B")
+    prep = func_call(m, f"{F03}/Procedurals/PreparePerturbNormalHQ", -1250, 400)
+    link(height, "", prep, "Value")
+    pert = func_call(m, f"{F03}/Procedurals/PerturbNormalHQ", -1000, 400)
+    link(prep, "Value one pixel right", pert, "Bump one pixel right")
+    link(prep, "Value", pert, "Bump center")
+    link(prep, "Value one pixel down", pert, "Bump one pixel down")
+    link(pert, "WS Normal", slab, "Normal")
+
+    color_noise = _noise(m, vi, "PS", 0.05, 3, unreal.NoiseFunction.NOISEFUNCTION_GRADIENT_TEX, -1.0, 1.0, -1800, -200)
+    base = vector(m, "BaseColor", (0.50, 0.30, 0.17), -1500, -400)
+    var = expr(m, unreal.MaterialExpressionMultiply, -1250, -150)
+    link(color_noise, "", var, "A")
+    link(scalar(m, "ColorVariation", 0.06, -1500, -60), "", var, "B")
+    var1 = expr(m, unreal.MaterialExpressionAdd, -1050, -150, const_a=1.0)
+    link(var, "", var1, "B")
+    col = expr(m, unreal.MaterialExpressionMultiply, -800, -300)
+    link(base, "", col, "A")
+    link(var1, "", col, "B")
+    link(col, "", slab, "Diffuse Albedo")
+
+    rough = expr(m, unreal.MaterialExpressionLinearInterpolate, -750, 60)
+    link(scalar(m, "RoughnessMin", 0.48, -1000, 0, "Roughness"), "", rough, "A")
+    link(scalar(m, "RoughnessMax", 0.68, -1000, 80, "Roughness"), "", rough, "B")
+    link(dent, "", rough, "Alpha")
+    link(rough, "", slab, "Roughness")
+    link(scalar(m, "F0", 0.04, -600, -60, "Roughness"), "", slab, "F0")
+
+    bend = _noise(m, pos_vs, "", 0.02, 2, gradient, -1.0, 1.0, -900, 900)
+    _wpo_along_normal(m, bend, "ProcWpoCm", 1.0)
+    link_output(slab, unreal.MaterialProperty.MP_FRONT_MATERIAL)
+    mel.layout_material_expressions(m)
+    return _finish(m)
+
+
+def build_clay_master(tex, path=paths.M_CLAY_MASTER, normal_mode="bc5_uv", character_wpo=False):
     if normal_mode not in NORMAL_MODES:
         raise ValueError(f"normal_mode must be one of {NORMAL_MODES}, got {normal_mode!r}")
     m = _fresh_material(path)
@@ -408,6 +502,11 @@ def build_clay_master(tex, path=paths.M_CLAY_MASTER, normal_mode="bc5_uv"):
     f0 = scalar(m, "F0", 0.04, -600, -60, "Roughness")
     link(f0, "", slab, "F0")
 
+    if character_wpo:
+        pos = _step_shifted_local_position(m, stop_motion_collection(), (0.7, 0.45, 0.3), -1400, 900)
+        bend = _noise(m, pos, "", 0.03, 1, unreal.NoiseFunction.NOISEFUNCTION_GRADIENT_TEX, -1.0, 1.0, -900, 900)
+        _wpo_along_normal(m, bend, "HybridWpoCm", 0.4)
+
     link_output(slab, unreal.MaterialProperty.MP_FRONT_MATERIAL)
     mel.layout_material_expressions(m)
     return _finish(m)
@@ -439,7 +538,10 @@ def make_mi(name, parent, vectors=None, scalars=None):
     return mi
 
 
-LabMaterials = namedtuple("LabMaterials", "master backdrop bump terracotta beige green char_uv char_tri")
+LabMaterials = namedtuple("LabMaterials", "master backdrop bump terracotta beige green char_uv char_tri "
+                                           "procedural hybrid_char p2_a p2_b p2_c_char")
+P2_COLOR = {"BaseColor": (0.55, 0.36, 0.22)}
+P2_TILING = {"FingerprintTilingUV": (3.0, 3.0)}
 
 
 def build_all(texture_set="ambientcg"):
@@ -447,6 +549,8 @@ def build_all(texture_set="ambientcg"):
     master = build_clay_master(tex)
     bump = {mode: build_clay_master(tex, paths.bump_material(mode), mode) for mode in NORMAL_MODES}
     backdrop = build_backdrop()
+    procedural = build_clay_procedural()
+    hybrid_char = build_clay_master(tex, paths.M_CLAY_HYBRID_CHAR, character_wpo=True)
     mats = LabMaterials(
         master=master, backdrop=backdrop, bump=bump,
         terracotta=make_mi("MI_Clay_Terracotta", master, {"BaseColor": (0.50, 0.30, 0.17)}),
@@ -458,9 +562,14 @@ def build_all(texture_set="ambientcg"):
         char_tri=make_mi("MI_Char_TRI", bump["tri_bc5"],
                          {"BaseColor": (0.55, 0.36, 0.22)},
                          {"FingerprintStrength": 1.0, "TriplanarTileCm": 100.0}),
+        procedural=procedural, hybrid_char=hybrid_char,
+        p2_a=make_mi("MI_P2_A", master, {**P2_COLOR, **P2_TILING}, {"FingerprintStrength": 1.0}),
+        p2_b=make_mi("MI_P2_B", procedural, P2_COLOR),
+        p2_c_char=make_mi("MI_P2_C_Char", hybrid_char, {**P2_COLOR, **P2_TILING}, {"FingerprintStrength": 1.0}),
     )
     report = {paths.M_CLAY_MASTER: stats(master)._asdict(), paths.M_BACKDROP: stats(backdrop)._asdict()}
     report.update({paths.bump_material(k): stats(v)._asdict() for k, v in bump.items()})
+    report.update({paths.M_CLAY_PROCEDURAL: stats(procedural)._asdict(), paths.M_CLAY_HYBRID_CHAR: stats(hybrid_char)._asdict()})
     return mats, report
 
 
@@ -472,4 +581,7 @@ def load_lab_materials():
         terracotta=load(paths.material("MI_Clay_Terracotta")), beige=load(paths.material("MI_Clay_Beige")),
         green=load(paths.material("MI_Clay_Green")), char_uv=load(paths.material("MI_Char_UV")),
         char_tri=load(paths.material("MI_Char_TRI")),
+        procedural=load(paths.M_CLAY_PROCEDURAL), hybrid_char=load(paths.M_CLAY_HYBRID_CHAR),
+        p2_a=load(paths.material("MI_P2_A")), p2_b=load(paths.material("MI_P2_B")),
+        p2_c_char=load(paths.material("MI_P2_C_Char")),
     )

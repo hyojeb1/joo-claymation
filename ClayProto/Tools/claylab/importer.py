@@ -52,3 +52,26 @@ def import_dumbo():
     anim_ui.skeleton = mesh.skeleton
     imported += _import([_legacy_fbx_task(os.path.join(src, "Dumbo_EarFlap.fbx"), paths.DUMBO_DIR, anim_ui)])
     return imported
+
+
+def import_static(source, dest_dir, name):
+    task = unreal.AssetImportTask()
+    task.filename = source
+    task.destination_path = dest_dir
+    task.destination_name = name
+    task.replace_existing = True
+    task.automated = True
+    task.save = True
+    asset_tools.import_asset_tasks([task])
+    meshes = [p for p in task.imported_object_paths if isinstance(unreal.load_asset(p), unreal.StaticMesh)]
+    if not meshes:
+        raise RuntimeError(f"no static mesh imported from {source}: {list(task.imported_object_paths)}")
+    return meshes
+
+
+def import_props():
+    out = {}
+    for key, rel, dest, name in (("rock", ("Rock_07", "rock_07_1k.fbx"), paths.PROPS_DIR, "SM_Rock07"),
+                                 ("column", ("Column", "column.glb"), paths.PROPS_DIR, "SM_Column")):
+        out[key] = import_static(os.path.join(paths.MODELS_SOURCE_DIR, *rel), dest, name)
+    return out

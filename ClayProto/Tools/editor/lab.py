@@ -2,6 +2,9 @@
 
   build <stats_json> [set]      all materials + L_ClaySphereLab; set = ambientcg (default)|generated; writes material statistics
   char [manny|dumbo]            character lab (L_CharLab / L_DumboLab) with MI_Char_UV
+  p2 <A|B|C> [out_dir]          Phase 2 map L_P2_<X> (rock, sphere, Dumbo, column) + near/mid/far captures
+  bake                          C meshes: PN tessellation + Perlin bulge for rock / column / sphere
+  import_props                  import SourceArt/Models rock (FBX) + column (GLB) as static meshes
   import_dumbo                  import C:/Dev/Dumbo-UE Dumbo.fbx (skeletal) + Dumbo_EarFlap.fbx (anim)
   open sphere|char              load a lab map
   shot <camera> <out_dir> <png> capture a camera to PNG
@@ -44,6 +47,28 @@ def cmd_import_dumbo():
     mesh = unreal.load_asset(paths.SKM_DUMBO)
     b = mesh.get_bounds()
     print("BOUNDS", b.origin, b.box_extent, "materials", len(mesh.materials))
+
+
+def cmd_import_props():
+    for key, assets in importer.import_props().items():
+        for p in assets:
+            m = unreal.load_asset(p)
+            b = m.get_bounds()
+            print("PROP", key, p, "extent", round(b.box_extent.x, 1), round(b.box_extent.y, 1), round(b.box_extent.z, 1),
+                  "origin_z", round(b.origin.z, 1), "tris", m.get_num_triangles(0))
+
+
+def cmd_bake():
+    for src, tessellation in ((paths.SM_ROCK, 1), (paths.SM_COLUMN, 2), (paths.SM_SPHERE, 0)):
+        dst = scene.bake_clay_mesh(src, paths.baked(src), tessellation=tessellation)
+        print("BAKED", dst, "tris", unreal.load_asset(src).get_num_triangles(0), "->", unreal.load_asset(dst).get_num_triangles(0))
+
+
+def cmd_p2(approach, out_dir=None):
+    scene.build_phase2_lab(materials.load_lab_materials(), approach)
+    if out_dir:
+        for cam in scene.P2_CAMERAS:
+            capture.capture(cam, out_dir, f"{approach}_{cam.split('_')[1].lower()}.png")
 
 
 def cmd_open(which):
