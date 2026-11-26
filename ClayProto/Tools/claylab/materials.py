@@ -1,3 +1,4 @@
+import math
 import os
 from collections import namedtuple
 
@@ -12,7 +13,13 @@ asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
 F01 = "/Engine/Functions/Engine_MaterialFunctions01"
 F03 = "/Engine/Functions/Engine_MaterialFunctions03"
 
-FP_HEIGHT_RANGE_CM = 2.41
+FP_TEXTURE_PX = 2048
+FP_HEIGHT_RANGE_PX = 14.902
+ANTI_TILE_DEGREES = 37.0
+ANTI_TILE_SCALE = 0.73
+ANTI_TILE_OFFSET = (0.37, 0.61)
+LAB_SPHERE_TEXEL_CM = 377.0 / 3.0 / FP_TEXTURE_PX
+FP_HEIGHT_RANGE_CM = FP_HEIGHT_RANGE_PX * LAB_SPHERE_TEXEL_CM
 TRIPLANAR_TILE_CM = 125.7
 
 NORMAL_MODES = ("bc5_uv", "nfh_uv", "phq_uv", "plq_uv", "tri_bc5")
@@ -91,6 +98,10 @@ def tex_sample(m, name, tex, sampler, x, y):
                 parameter_name=name, texture=tex, sampler_type=sampler, group="Fingerprint")
 
 
+def channel_mask(m, channels, x, y):
+    return expr(m, unreal.MaterialExpressionComponentMask, x, y, **{c: c in channels for c in "rgba"})
+
+
 def link(a, a_out, b, b_in):
     if not mel.connect_material_expressions(a, a_out, b, b_in):
         raise RuntimeError(f"link failed: {a.get_name()}[{a_out}] -> {b.get_name()}[{b_in}]")
@@ -103,6 +114,9 @@ def link_output(node, prop):
 
 def _finish(m):
     mel.recompile_material(m)
+    errors = unreal.ClayLabLibrary.get_material_compile_errors(m)
+    if errors:
+        raise RuntimeError(f"{m.get_path_name()} failed to compile: " + " | ".join(errors))
     eal.save_loaded_asset(m)
     return m
 
@@ -113,13 +127,87 @@ def stats(m):
                          s.num_samplers, s.num_pixel_texture_samples, s.num_interpolator_scalars)
 
 
-def _normal_bc5_uv(m, tex, uv_t, strength, slab):
-    tn = tex_sample(m, "FingerprintNormal", tex.normal, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -1500, 300)
+def _rotate2(m, src, src_pin, degrees, x, y):
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    out = []
+    for i, (a, b) in enumerate(((c, -s), (s, c))):
+        k = expr(m, unreal.MaterialExpressionConstant2Vector, x - 150, y + 60 * i, r=a, g=b)
+        d = expr(m, unreal.MaterialExpressionDotProduct, x, y + 60 * i)
+        link(src, src_pin, d, "A")
+        link(k, "", d, "B")
+        out.append(d)
+    xy = expr(m, unreal.MaterialExpressionAppendVector, x + 120, y)
+    link(out[0], "", xy, "A")
+    link(out[1], "", xy, "B")
+    return xy
+
+
+def _anti_tile(m, uv_t, noise):
+    rot = _rotate2(m, uv_t, "", ANTI_TILE_DEGREES, -1650, 1000)
+    scaled = expr(m, unreal.MaterialExpressionMultiply, -1450, 1000, const_b=ANTI_TILE_SCALE)
+    link(rot, "", scaled, "A")
+    offset = expr(m, unreal.MaterialExpressionConstant2Vector, -1450, 1080, r=ANTI_TILE_OFFSET[0], g=ANTI_TILE_OFFSET[1])
+    uv2 = expr(m, unreal.MaterialExpressionAdd, -1350, 1000)
+    link(scaled, "", uv2, "A")
+    link(offset, "", uv2, "B")
+    contrast = scalar(m, "AntiTileContrast", 3.0, -1650, 1150, "Fingerprint")
+    sharp = expr(m, unreal.MaterialExpressionMultiply, -1450, 1150)
+    link(noise, "", sharp, "A")
+    link(contrast, "", sharp, "B")
+    centred = expr(m, unreal.MaterialExpressionAdd, -1350, 1150, const_b=0.5)
+    link(sharp, "", centred, "A")
+    mask = expr(m, unreal.MaterialExpressionSaturate, -1250, 1150)
+    link(centred, "", mask, "")
+    return uv2, mask
+
+
+def _lerp(m, a, a_pin, b, b_pin, alpha, x, y):
+    e = expr(m, unreal.MaterialExpressionLinearInterpolate, x, y)
+    link(a, a_pin, e, "A")
+    link(b, b_pin, e, "B")
+    link(alpha, "", e, "Alpha")
+    return e
+
+
+def _rotate_normal_xy(m, sample, degrees, x, y):
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    ch = {k: channel_mask(m, k, x, y + 60 * i) for i, k in enumerate("rgb")}
+    for node in ch.values():
+        link(sample, "RGB", node, "")
+
+    def combine(kx, ky, yy):
+        ax = expr(m, unreal.MaterialExpressionMultiply, x + 150, yy, const_b=kx)
+        ay = expr(m, unreal.MaterialExpressionMultiply, x + 150, yy + 40, const_b=ky)
+        link(ch["r"], "", ax, "A")
+        link(ch["g"], "", ay, "A")
+        out = expr(m, unreal.MaterialExpressionAdd, x + 280, yy)
+        link(ax, "", out, "A")
+        link(ay, "", out, "B")
+        return out
+
+    nx, ny = combine(c, -s, y), combine(s, c, y + 100)
+    xy = expr(m, unreal.MaterialExpressionAppendVector, x + 400, y)
+    link(nx, "", xy, "A")
+    link(ny, "", xy, "B")
+    xyz = expr(m, unreal.MaterialExpressionAppendVector, x + 520, y)
+    link(xy, "", xyz, "A")
+    link(ch["b"], "", xyz, "B")
+    return xyz
+
+
+def _normal_bc5_uv(m, tex, uv_t, strength, slab, anti):
+    sampler = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL
+    tn = tex_sample(m, "FingerprintNormal", tex.normal, sampler, -1500, 300)
     link(uv_t, "", tn, "UVs")
+    uv2, mask = anti
+    tn2 = tex_sample(m, "FingerprintNormal", tex.normal, sampler, -1500, 420)
+    link(uv2, "", tn2, "UVs")
+    n2 = _rotate_normal_xy(m, tn2, -ANTI_TILE_DEGREES, -1400, 420)
+    tn = _lerp(m, tn, "RGB", n2, "", mask, -1150, 300)
     flat = expr(m, unreal.MaterialExpressionOneMinus, -1300, 520)
     link(strength, "", flat, "")
     flatten = func_call(m, f"{F01}/Texturing/FlattenNormal", -1050, 350)
-    link(tn, "RGB", flatten, "Normal")
+    link(tn, "", flatten, "Normal")
     link(flat, "", flatten, "Flatness")
     link(flatten, "", slab, "Normal")
 
@@ -128,9 +216,9 @@ def _normal_nfh_uv(m, tex, uv_t, strength, slab):
     nfh = func_call(m, f"{F03}/Procedurals/NormalFromHeightmap", -1050, 350)
     link(tex_object(m, "FingerprintHeightObj", tex.height, -1400, 250), "", nfh, "Height Map")
     link(uv_t, "", nfh, "Coordinates")
-    texel = expr(m, unreal.MaterialExpressionConstant, -1400, 420, r=1.0 / 1024.0)
+    texel = expr(m, unreal.MaterialExpressionConstant, -1400, 420, r=1.0 / FP_TEXTURE_PX)
     link(texel, "", nfh, "Height Map UV Offset")
-    k = scalar(m, "NFHIntensity", 19.66, -1500, 600, "Fingerprint")
+    k = scalar(m, "NFHIntensity", FP_HEIGHT_RANGE_PX, -1500, 600, "Fingerprint")
     ki = expr(m, unreal.MaterialExpressionMultiply, -1300, 600)
     link(k, "", ki, "A")
     link(strength, "", ki, "B")
@@ -177,19 +265,25 @@ def _normal_tri_bc5(m, tex, tile, strength, slab):
     link(nrm, "", slab, "Normal")
 
 
-def _height(m, tex, uv_t, normal_mode):
+def _height(m, tex, uv_t, normal_mode, anti=None):
     if normal_mode == "tri_bc5":
         tile = scalar(m, "TriplanarTileCm", TRIPLANAR_TILE_CM, -1900, 900, "Fingerprint")
         wat = func_call(m, f"{F01}/Texturing/WorldAlignedTexture", -1500, 700)
         link(tex_object(m, "FingerprintHeightObj", tex.height, -1800, 760), "", wat, "TextureObject")
         link(tile, "", wat, "TextureSize")
-        r = expr(m, unreal.MaterialExpressionComponentMask, -1300, 700, r=True)
+        r = channel_mask(m, "r", -1300, 700)
         link(wat, "XYZ Texture", r, "")
         return (r, ""), tile
     th = tex_sample(m, "FingerprintHeight", tex.height,
                     unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, -1500, 700)
     link(uv_t, "", th, "UVs")
-    return (th, "R"), None
+    if anti is None:
+        return (th, "R"), None
+    uv2, mask = anti
+    th2 = tex_sample(m, "FingerprintHeight", tex.height,
+                     unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, -1500, 820)
+    link(uv2, "", th2, "UVs")
+    return (_lerp(m, th, "R", th2, "R", mask, -1300, 760), ""), None
 
 
 def _mesh_anchored_noise(m):
@@ -256,7 +350,7 @@ def build_clay_master(tex, path=paths.M_CLAY_MASTER, normal_mode="bc5_uv"):
 
     uv = expr(m, unreal.MaterialExpressionTextureCoordinate, -1900, 300)
     tiling = vector(m, "FingerprintTilingUV", (3.0, 1.5, 0.0), -1900, 420, "Fingerprint")
-    tiling_rg = expr(m, unreal.MaterialExpressionComponentMask, -1750, 420, r=True, g=True)
+    tiling_rg = channel_mask(m, "rg", -1750, 420)
     link(tiling, "", tiling_rg, "")
     uv_t = expr(m, unreal.MaterialExpressionMultiply, -1700, 340)
     link(uv, "", uv_t, "A")
@@ -265,9 +359,11 @@ def build_clay_master(tex, path=paths.M_CLAY_MASTER, normal_mode="bc5_uv"):
     uv_t = _boil_uv(m, uv_t, stop_motion_collection())
     strength = scalar(m, "FingerprintStrength", 0.7, -1500, 520, "Fingerprint")
 
-    height, tile = _height(m, tex, uv_t, normal_mode)
+    noise = _mesh_anchored_noise(m)
+    anti = _anti_tile(m, uv_t, noise) if normal_mode == "bc5_uv" else None
+    height, tile = _height(m, tex, uv_t, normal_mode, anti)
     if normal_mode == "bc5_uv":
-        _normal_bc5_uv(m, tex, uv_t, strength, slab)
+        _normal_bc5_uv(m, tex, uv_t, strength, slab, anti)
     elif normal_mode == "nfh_uv":
         _normal_nfh_uv(m, tex, uv_t, strength, slab)
     elif normal_mode in ("phq_uv", "plq_uv"):
@@ -275,7 +371,6 @@ def build_clay_master(tex, path=paths.M_CLAY_MASTER, normal_mode="bc5_uv"):
     else:
         _normal_tri_bc5(m, tex, tile, strength, slab)
 
-    noise = _mesh_anchored_noise(m)
     base = vector(m, "BaseColor", (0.50, 0.30, 0.17), -1500, -400)
     var_amt = scalar(m, "ColorVariation", 0.06, -1500, -60)
     var_mul = expr(m, unreal.MaterialExpressionMultiply, -1250, -150)

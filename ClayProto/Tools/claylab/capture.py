@@ -26,6 +26,7 @@ def capture(camera_label, out_dir, file_name, width=1600, height=900, warmup=24)
 
 def capture_view(location, rotation, fov, out_dir, file_name, width=1600, height=900, warmup=24):
     world = _world()
+    unreal.ClayLabLibrary.finish_all_compilation()
     for cmd in SMRT_CAPTURE_QUALITY:
         unreal.SystemLibrary.execute_console_command(world, cmd)
 
