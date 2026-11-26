@@ -2,9 +2,9 @@
 import math
 import os
 import random
-import struct
 import sys
-import zlib
+
+import texmaps
 
 SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 2048
 SEED = 7
@@ -44,21 +44,6 @@ def value_noise(x, y, seed, period=None):
     a, b = _hash(x0, y0, seed), _hash(x1, y0, seed)
     c, d = _hash(x0, y1, seed), _hash(x1, y1, seed)
     return (a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy) * 2 - 1
-
-
-def write_png(path, width, height, rows, channels):
-    color_type = {1: 0, 3: 2}[channels]
-    raw = b"".join(b"\x00" + bytes(r) for r in rows)
-
-    def chunk(tag, data):
-        c = struct.pack(">I", len(data)) + tag + data
-        return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-
-    with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n")
-        f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)))
-        f.write(chunk(b"IDAT", zlib.compress(raw, 9)))
-        f.write(chunk(b"IEND", b""))
 
 
 class Surface:
@@ -214,31 +199,9 @@ def main():
         adders[kind](surf, rng, (gx + rng.random()) * n / grid, (gy + rng.random()) * n / grid)
 
     hp = [r * RIDGE_AMP_PX + d * DENT_AMP_PX for r, d in zip(surf.ridge, surf.dent)]
-    mean = sum(hp) / len(hp)
-    hp = [v - mean for v in hp]
-    amax = max(max(hp), -min(hp), 1e-6)
-    hn = [min(max(0.5 + 0.5 * v / amax, 0.0), 1.0) for v in hp]
-
-    os.makedirs(OUT, exist_ok=True)
-    write_png(os.path.join(OUT, "T_ClayFingerprint_H.png"), n, n,
-              [[int(hn[y * n + x] * 255 + 0.5) for x in range(n)] for y in range(n)], 1)
-
-    rows = []
-    for y in range(n):
-        row = []
-        ym, yp, yc = ((y - 1) % n) * n, ((y + 1) % n) * n, y * n
-        for x in range(n):
-            xm, xp = (x - 1) % n, (x + 1) % n
-            nx = -(hp[yc + xp] - hp[yc + xm]) * 0.5
-            ny = -(hp[yp + x] - hp[ym + x]) * 0.5
-            inv = 1.0 / math.sqrt(nx * nx + ny * ny + 1.0)
-            row += [int((nx * inv * 0.5 + 0.5) * 255 + 0.5),
-                    int((ny * inv * 0.5 + 0.5) * 255 + 0.5),
-                    int((inv * 0.5 + 0.5) * 255 + 0.5)]
-        rows.append(row)
-    write_png(os.path.join(OUT, "T_ClayFingerprint_N.png"), n, n, rows, 3)
+    full_range = texmaps.write_height_and_normal(hp, n, OUT)
     print("wrote", os.path.abspath(OUT))
-    print(f"height_png_full_range_px={2 * amax:.3f}  (0..1 in T_ClayFingerprint_H == this many texels of height)")
+    print(f"height_png_full_range_px={full_range:.3f}  (0..1 in T_ClayFingerprint_H == this many texels of height)")
 
 
 if __name__ == "__main__":

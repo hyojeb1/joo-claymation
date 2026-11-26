@@ -13,25 +13,22 @@ asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
 F01 = "/Engine/Functions/Engine_MaterialFunctions01"
 F03 = "/Engine/Functions/Engine_MaterialFunctions03"
 
-FP_TEXTURE_PX = 2048
-FP_HEIGHT_RANGE_PX = 14.902
 ANTI_TILE_DEGREES = 37.0
 ANTI_TILE_SCALE = 0.73
 ANTI_TILE_OFFSET = (0.37, 0.61)
-LAB_SPHERE_TEXEL_CM = 377.0 / 3.0 / FP_TEXTURE_PX
-FP_HEIGHT_RANGE_CM = FP_HEIGHT_RANGE_PX * LAB_SPHERE_TEXEL_CM
+LAB_SPHERE_TILE_CM = 377.0 / 3.0
 TRIPLANAR_TILE_CM = 125.7
 
 NORMAL_MODES = ("bc5_uv", "nfh_uv", "phq_uv", "plq_uv", "tri_bc5")
 WORLD_SPACE_MODES = ("phq_uv", "plq_uv", "tri_bc5")
 
-FingerprintTextures = namedtuple("FingerprintTextures", "normal height")
+FingerprintTextures = namedtuple("FingerprintTextures", "normal height px height_range_px")
 MaterialStats = namedtuple("MaterialStats", "ps vs samplers ps_texture_samples interpolators")
 
 
-def _import_texture(file_name, asset_name, normal):
+def _import_texture(source_dir, file_name, asset_name, normal):
     task = unreal.AssetImportTask()
-    task.filename = os.path.join(paths.SOURCE_TEXTURES, file_name)
+    task.filename = os.path.join(source_dir, file_name)
     task.destination_path = paths.TEXTURES
     task.destination_name = asset_name
     task.replace_existing = True
@@ -50,10 +47,12 @@ def _import_texture(file_name, asset_name, normal):
     return tex
 
 
-def import_fingerprint_textures():
+def import_fingerprint_textures(texture_set):
+    spec = paths.TEXTURE_SETS[texture_set]
     return FingerprintTextures(
-        normal=_import_texture("T_ClayFingerprint_N.png", "T_ClayFingerprint_N", True),
-        height=_import_texture("T_ClayFingerprint_H.png", "T_ClayFingerprint_H", False),
+        normal=_import_texture(spec["dir"], "T_ClayFingerprint_N.png", "T_ClayFingerprint_N", True),
+        height=_import_texture(spec["dir"], "T_ClayFingerprint_H.png", "T_ClayFingerprint_H", False),
+        px=spec["px"], height_range_px=spec["height_range_px"],
     )
 
 
@@ -216,9 +215,9 @@ def _normal_nfh_uv(m, tex, uv_t, strength, slab):
     nfh = func_call(m, f"{F03}/Procedurals/NormalFromHeightmap", -1050, 350)
     link(tex_object(m, "FingerprintHeightObj", tex.height, -1400, 250), "", nfh, "Height Map")
     link(uv_t, "", nfh, "Coordinates")
-    texel = expr(m, unreal.MaterialExpressionConstant, -1400, 420, r=1.0 / FP_TEXTURE_PX)
+    texel = expr(m, unreal.MaterialExpressionConstant, -1400, 420, r=1.0 / tex.px)
     link(texel, "", nfh, "Height Map UV Offset")
-    k = scalar(m, "NFHIntensity", FP_HEIGHT_RANGE_PX, -1500, 600, "Fingerprint")
+    k = scalar(m, "NFHIntensity", tex.height_range_px, -1500, 600, "Fingerprint")
     ki = expr(m, unreal.MaterialExpressionMultiply, -1300, 600)
     link(k, "", ki, "A")
     link(strength, "", ki, "B")
@@ -226,10 +225,10 @@ def _normal_nfh_uv(m, tex, uv_t, strength, slab):
     link(nfh, "Result", slab, "Normal")
 
 
-def _normal_perturb(m, height, strength, slab, hq):
+def _normal_perturb(m, tex, height, strength, slab, hq):
     hc = expr(m, unreal.MaterialExpressionSubtract, -1150, 700, const_b=0.5)
     link(*height, hc, "A")
-    rng_cm = scalar(m, "FingerprintHeightCm", FP_HEIGHT_RANGE_CM, -1150, 820, "Fingerprint")
+    rng_cm = scalar(m, "FingerprintHeightCm", tex.height_range_px * LAB_SPHERE_TILE_CM / tex.px, -1150, 820, "Fingerprint")
     hs = expr(m, unreal.MaterialExpressionMultiply, -1000, 720)
     link(hc, "", hs, "A")
     link(rng_cm, "", hs, "B")
@@ -367,7 +366,7 @@ def build_clay_master(tex, path=paths.M_CLAY_MASTER, normal_mode="bc5_uv"):
     elif normal_mode == "nfh_uv":
         _normal_nfh_uv(m, tex, uv_t, strength, slab)
     elif normal_mode in ("phq_uv", "plq_uv"):
-        _normal_perturb(m, height, strength, slab, hq=normal_mode == "phq_uv")
+        _normal_perturb(m, tex, height, strength, slab, hq=normal_mode == "phq_uv")
     else:
         _normal_tri_bc5(m, tex, tile, strength, slab)
 
@@ -443,8 +442,8 @@ def make_mi(name, parent, vectors=None, scalars=None):
 LabMaterials = namedtuple("LabMaterials", "master backdrop bump terracotta beige green char_uv char_tri")
 
 
-def build_all():
-    tex = import_fingerprint_textures()
+def build_all(texture_set="generated"):
+    tex = import_fingerprint_textures(texture_set)
     master = build_clay_master(tex)
     bump = {mode: build_clay_master(tex, paths.bump_material(mode), mode) for mode in NORMAL_MODES}
     backdrop = build_backdrop()

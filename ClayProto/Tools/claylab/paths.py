@@ -35,7 +35,11 @@ ACTOR_SPHERE = "Clay_Sphere"
 ACTOR_MANNY = "Char_Manny"
 ACTOR_CAPTURE = "Lab_Capture"
 
-SOURCE_TEXTURES = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "SourceArt", "Textures"))
+_SOURCE_ART = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "SourceArt"))
+TEXTURE_SETS = {
+    "generated": {"dir": os.path.join(_SOURCE_ART, "Textures"), "px": 2048, "height_range_px": 14.902},
+    "ambientcg": {"dir": os.path.join(_SOURCE_ART, "Textures_ambientCG"), "px": 2048, "height_range_px": 8.068},
+}
 
 
 def bump_material(mode):

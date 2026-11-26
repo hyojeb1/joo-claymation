@@ -1,6 +1,6 @@
 """ClayLab driver, run inside the editor:  python Tools/ue.py Tools/editor/lab.py <command> [args]
 
-  build <stats_json>            all materials + L_ClaySphereLab; writes material statistics
+  build <stats_json> [set]      all materials + L_ClaySphereLab; set = generated|ambientcg; writes material statistics
   char                          L_CharLab (Manny with MI_Char_UV, walk pose t=0)
   open sphere|char              load a lab map
   shot <camera> <out_dir> <png> capture a camera to PNG
@@ -17,6 +17,7 @@
 Every command prints "<COMMAND>_OK" on success and raises on failure.
 """
 import json
+import os
 import sys
 
 import unreal
@@ -24,8 +25,9 @@ import unreal
 from claylab import capture, materials, paths, scene, stepmeasure
 
 
-def cmd_build(stats_json):
-    mats, report = materials.build_all()
+def cmd_build(stats_json, texture_set="generated"):
+    mats, report = materials.build_all(texture_set)
+    os.makedirs(os.path.dirname(stats_json), exist_ok=True)
     scene.build_sphere_lab(mats)
     with open(stats_json, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
