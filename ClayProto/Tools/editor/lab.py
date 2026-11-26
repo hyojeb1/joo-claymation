@@ -1,11 +1,12 @@
 """ClayLab driver, run inside the editor:  python Tools/ue.py Tools/editor/lab.py <command> [args]
 
   build <stats_json> [set]      all materials + L_ClaySphereLab; set = ambientcg (default)|generated; writes material statistics
-  char                          L_CharLab (Manny with MI_Char_UV, walk pose t=0)
+  char [manny|dumbo]            character lab (L_CharLab / L_DumboLab) with MI_Char_UV
+  import_dumbo                  import C:/Dev/Dumbo-UE Dumbo.fbx (skeletal) + Dumbo_EarFlap.fbx (anim)
   open sphere|char              load a lab map
   shot <camera> <out_dir> <png> capture a camera to PNG
   bump <out_dir>                capture Clay_Sphere close-up with every M_Bump_<mode>
-  pose <seconds>                freeze Manny's walk cycle
+  pose <seconds> [anim]         freeze the lab character at a clip time (anim = walk|earflap|idle|land|attack)
   charmat uv|tri                assign MI_Char_UV or MI_Char_TRI to Manny
   translate <dy_cm>             move all lab actors on +Y (texture-swim test)
   bendscan <anim> <a> <b> <c>   bend angle at bone b over the clip; anim = walk|idle|land|attack
@@ -22,7 +23,7 @@ import sys
 
 import unreal
 
-from claylab import capture, materials, paths, scene, stepmeasure
+from claylab import capture, importer, materials, paths, scene, stepmeasure
 
 
 def cmd_build(stats_json, texture_set="ambientcg"):
@@ -33,12 +34,20 @@ def cmd_build(stats_json, texture_set="ambientcg"):
         json.dump(report, f, indent=2)
 
 
-def cmd_char():
-    scene.build_char_lab(materials.load_lab_materials())
+def cmd_char(which="manny"):
+    scene.build_char_lab(materials.load_lab_materials(), {"manny": scene.MANNY, "dumbo": scene.DUMBO}[which])
+
+
+def cmd_import_dumbo():
+    for p in importer.import_dumbo():
+        print("IMPORTED", p)
+    mesh = unreal.load_asset(paths.SKM_DUMBO)
+    b = mesh.get_bounds()
+    print("BOUNDS", b.origin, b.box_extent, "materials", len(mesh.materials))
 
 
 def cmd_open(which):
-    maps = {"sphere": paths.MAP_SPHERE_LAB, "char": paths.MAP_CHAR_LAB}
+    maps = {"sphere": paths.MAP_SPHERE_LAB, "char": paths.MAP_CHAR_LAB, "dumbo": paths.MAP_DUMBO_LAB}
     scene.load_map(maps[which])
 
 
@@ -57,8 +66,8 @@ def cmd_bump(out_dir):
         sphere.set_material(0, mats.terracotta)
 
 
-def cmd_pose(seconds):
-    scene.set_walk_pose(float(seconds))
+def cmd_pose(seconds, anim="walk"):
+    scene.set_pose(ANIMS[anim], float(seconds))
 
 
 def cmd_charmat(which):
@@ -70,7 +79,7 @@ def cmd_translate(dy):
     scene.translate_rig(float(dy))
 
 
-ANIMS = {"walk": paths.ANIM_WALK, "idle": paths.ANIM_IDLE, "land": paths.ANIM_LAND, "attack": paths.ANIM_ATTACK}
+ANIMS = {"earflap": paths.ANIM_DUMBO_EAR_FLAP, "walk": paths.ANIM_WALK, "idle": paths.ANIM_IDLE, "land": paths.ANIM_LAND, "attack": paths.ANIM_ATTACK}
 
 
 def cmd_bendscan(anim, a, b, c, steps="30"):

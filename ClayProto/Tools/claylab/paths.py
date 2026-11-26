@@ -6,6 +6,7 @@ TEXTURES = f"{ROOT}/Textures"
 
 MAP_SPHERE_LAB = f"{ROOT}/Maps/L_ClaySphereLab"
 MAP_CHAR_LAB = f"{ROOT}/Maps/L_CharLab"
+MAP_DUMBO_LAB = f"{ROOT}/Maps/L_DumboLab"
 
 M_CLAY_MASTER = f"{MATERIALS}/M_Clay_Master"
 M_BACKDROP = f"{MATERIALS}/M_LabBackdrop"
@@ -23,6 +24,11 @@ ANIM_LAND = f"{ANIMS}/Jump/MM_Land"
 ANIM_ATTACK = f"{ANIMS}/Attack/MM_Attack_01"
 ANIM_WALK_STEP = f"{ROOT}/Anims/A_Walk_Step"
 
+DUMBO_SOURCE_DIR = r"C:\Dev\Dumbo-UE"
+DUMBO_DIR = f"{ROOT}/Characters/Dumbo"
+SKM_DUMBO = f"{DUMBO_DIR}/Dumbo"
+ANIM_DUMBO_EAR_FLAP = f"{DUMBO_DIR}/Dumbo_EarFlap"
+
 TAG_RIG = "ClayLab"
 TAG_CHAR = "CharLab"
 TAG_CAPTURE = "ClayLabCapture"
@@ -32,7 +38,7 @@ CAM_LAB_CLOSE = "Lab_Camera_Close"
 CAM_CHAR = "Char_Camera"
 CAM_CHAR_CLOSE = "Char_Camera_Close"
 ACTOR_SPHERE = "Clay_Sphere"
-ACTOR_MANNY = "Char_Manny"
+ACTOR_CHAR = "Lab_Character"
 ACTOR_CAPTURE = "Lab_Capture"
 
 _SOURCE_ART = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "SourceArt"))

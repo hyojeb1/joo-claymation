@@ -1,4 +1,5 @@
 import math
+from collections import namedtuple
 
 import unreal
 
@@ -141,18 +142,26 @@ def build_sphere_lab(mats, map_path=paths.MAP_SPHERE_LAB):
     levels.save_current_level()
 
 
-def build_char_lab(mats, map_path=paths.MAP_CHAR_LAB):
-    open_clean_map(map_path)
+CharacterSetup = namedtuple("CharacterSetup", "map_path mesh yaw pose_anim wide close")
+
+MANNY = CharacterSetup(paths.MAP_CHAR_LAB, paths.SKM_MANNY, 45, paths.ANIM_WALK,
+                       ((-520, 0, 110), (0, 0, 95)), ((-170, -60, 100), (0, 0, 85)))
+DUMBO = CharacterSetup(paths.MAP_DUMBO_LAB, paths.SKM_DUMBO, 60, paths.ANIM_DUMBO_EAR_FLAP,
+                       ((-620, 0, 140), (0, 0, 60)), ((-230, -90, 110), (0, 0, 70)))
+
+
+def build_char_lab(mats, setup=MANNY):
+    open_clean_map(setup.map_path)
     build_rig(mats)
-    ch = spawn(unreal.SkeletalMeshActor, (0, 0, 0), (0, 0, 45), paths.ACTOR_MANNY, tag=paths.TAG_CHAR)
+    ch = spawn(unreal.SkeletalMeshActor, (0, 0, 0), (0, 0, setup.yaw), paths.ACTOR_CHAR, tag=paths.TAG_CHAR)
     c = ch.skeletal_mesh_component
-    c.set_skeletal_mesh_asset(unreal.load_asset(paths.SKM_MANNY))
+    c.set_skeletal_mesh_asset(unreal.load_asset(setup.mesh))
     for i in range(c.get_num_materials()):
         c.set_material(i, mats.char_uv)
     c.set_lighting_channels(True, True, False)
-    set_walk_pose(0.0)
-    cine_camera(paths.CAM_CHAR, (-520, 0, 110), (0, 0, 95), tag=paths.TAG_CHAR)
-    cine_camera(paths.CAM_CHAR_CLOSE, (-170, -60, 100), (0, 0, 85), tag=paths.TAG_CHAR)
+    set_pose(setup.pose_anim, 0.0)
+    cine_camera(paths.CAM_CHAR, *setup.wide, tag=paths.TAG_CHAR)
+    cine_camera(paths.CAM_CHAR_CLOSE, *setup.close, tag=paths.TAG_CHAR)
     make_game_view(paths.CAM_CHAR)
     levels.save_current_level()
 
@@ -161,7 +170,7 @@ RENDER_LAGS_ONE_POSE_EVALUATION = 2
 
 
 def set_pose(anim_path, t):
-    c = find(paths.ACTOR_MANNY).skeletal_mesh_component
+    c = find(paths.ACTOR_CHAR).skeletal_mesh_component
     c.set_update_animation_in_editor(True)
     anim = unreal.load_asset(anim_path)
     for _ in range(RENDER_LAGS_ONE_POSE_EVALUATION):
@@ -174,7 +183,7 @@ def set_walk_pose(t):
 
 
 def bone_location(bone):
-    return find(paths.ACTOR_MANNY).skeletal_mesh_component.get_socket_location(bone)
+    return find(paths.ACTOR_CHAR).skeletal_mesh_component.get_socket_location(bone)
 
 
 def joint_bend_degrees(parent, joint, child):
@@ -185,7 +194,7 @@ def joint_bend_degrees(parent, joint, child):
 
 
 def set_char_material(mi):
-    c = find(paths.ACTOR_MANNY).skeletal_mesh_component
+    c = find(paths.ACTOR_CHAR).skeletal_mesh_component
     for i in range(c.get_num_materials()):
         c.set_material(i, mi)
 
