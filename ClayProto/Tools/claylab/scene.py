@@ -206,7 +206,7 @@ def translate_rig(dy):
             a.add_actor_world_offset(unreal.Vector(0, dy, 0), False, False)
 
 
-def bake_clay_mesh(src_path, dst_path, tessellation=2, bulge=0.012, waves=2.5):
+def bake_clay_mesh(src_path, dst_path, tessellation=2, bulge=0.012, waves=2.5, nanite=False):
     gs = unreal
     src = unreal.load_asset(src_path)
     extent = src.get_bounds().box_extent
@@ -224,12 +224,23 @@ def bake_clay_mesh(src_path, dst_path, tessellation=2, bulge=0.012, waves=2.5):
     opts.set_editor_property("apply_along_normal", True)
     gs.GeometryScript_MeshDeformers.apply_perlin_noise_to_mesh2(dm, gs.GeometryScriptMeshSelection(), opts)
     gs.GeometryScript_Normals.recompute_normals(dm, gs.GeometryScriptCalculateNormalsOptions())
+    return save_static_mesh(dm, dst_path, nanite)
+
+
+def save_static_mesh(dm, dst_path, nanite=False):
     if eal.does_asset_exist(dst_path):
         eal.delete_asset(dst_path)
-    create = gs.GeometryScriptCreateNewStaticMeshAssetOptions()
+    create = unreal.GeometryScriptCreateNewStaticMeshAssetOptions()
     create.set_editor_property("enable_recompute_normals", False)
     create.set_editor_property("enable_recompute_tangents", True)
-    gs.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(dm, dst_path, create)
+    unreal.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(dm, dst_path, create)
+    if nanite:
+        mesh = unreal.load_asset(dst_path)
+        settings = mesh.get_editor_property("nanite_settings")
+        settings.set_editor_property("enabled", True)
+        settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
+        settings.set_editor_property("fallback_percent_triangles", 1.0)
+        unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_nanite_settings(mesh, settings, True)
     eal.save_asset(dst_path)
     return dst_path
 

@@ -84,6 +84,7 @@ def _follow_camera(enabled):
 def start(mode, seconds, out_csv, max_fps, anim_path=paths.ANIM_WALK, speed_cm_s=0.0):
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
+    out_csv = paths.project_path(out_csv)
     anim = step_anim() if mode in ("step", "uro_step") else unreal.load_asset(anim_path)
     uro = mode in ("uro", "uro_step")
     mpc = unreal.load_asset(paths.MPC_STOP_MOTION)
@@ -132,6 +133,7 @@ def start(mode, seconds, out_csv, max_fps, anim_path=paths.ANIM_WALK, speed_cm_s
 
 
 def start_flyer(seconds, out_csv, max_fps, direction=(1.0, 0.0, 0.0)):
+    out_csv = paths.project_path(out_csv)
     mpc = unreal.load_asset(paths.MPC_STOP_MOTION)
     state = {"rows": [], "t0": None, "flyer": None, "handle": None, "bones": None}
 

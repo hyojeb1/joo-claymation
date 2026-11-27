@@ -11,6 +11,10 @@
   render_cutscene <out_dir> <log_csv>
                                 MRQ (PIE executor) PNG render + per-tick pose/boil/actor/camera log
   fly                           L_DumboFly: AClayFlyerCharacter Dumbo (keyboard WASD/EQ in PIE) + reference columns
+  env_bake                      Phase 4 Nanite meshes: clay ground + rock / column bakes
+  env <out_dir>                 M_Clay_Env_Lite_<none|dual|variation> + L_EnvLab, statistics + every Env_* camera per kind
+  envlab <out_dir>              rebuild L_EnvLab only (materials kept) and capture kind none
+  envshots <kind> <out_dir>     reparent MI_Env_* to kind (none|dual|variation|uv) and capture every Env_* camera
   bake                          C meshes: PN tessellation + Perlin bulge for rock / column / sphere
   import_props                  import SourceArt/Models rock (FBX) + column (GLB) as static meshes
   import_dumbo                  import C:/Dev/Dumbo-UE Dumbo.fbx (skeletal) + Dumbo_EarFlap.fbx (anim)
@@ -36,7 +40,7 @@ import sys
 
 import unreal
 
-from claylab import capture, cutscene, importer, materials, paths, scene, stepmeasure
+from claylab import capture, cutscene, env, importer, materials, paths, scene, stepmeasure
 
 
 def cmd_build(stats_json, texture_set="ambientcg"):
@@ -151,8 +155,38 @@ def cmd_fly():
     scene.build_fly_lab(materials.load_lab_materials())
 
 
+def cmd_env_bake():
+    for p in env.bake_env_meshes():
+        m = unreal.load_asset(p)
+        print("ENV_MESH", p, "tris", m.get_num_triangles(0), "nanite",
+              m.get_editor_property("nanite_settings").get_editor_property("enabled"))
+
+
+def cmd_env(out_dir):
+    built, tile = env.build_env_materials()
+    print(f"FINGERPRINT_TILE_CM {tile:.2f} (Dumbo {env.uv_cm_per_unit(paths.SKM_DUMBO):.1f} cm per UV unit / {env.CHAR_UV_TILING})")
+    for kind, m in built.items():
+        print("ENV_STATS", kind, materials.stats(m)._asdict())
+    env.build_env_lab()
+    for kind in env.ENV_KINDS:
+        cmd_envshots(kind, out_dir)
+
+
+def cmd_envlab(out_dir):
+    env.build_env_lab()
+    cmd_envshots("none", out_dir)
+
+
+def cmd_envshots(kind, out_dir):
+    if kind not in env.ENV_KINDS:
+        raise ValueError(f"kind must be one of {env.ENV_KINDS}")
+    env.env_instances(kind)
+    for cam in env.ENV_CAMERAS:
+        capture.capture(cam, out_dir, f"{kind}_{cam.split('_')[1].lower()}.png")
+
+
 def cmd_open(which):
-    maps = {"sphere": paths.MAP_SPHERE_LAB, "char": paths.MAP_CHAR_LAB, "dumbo": paths.MAP_DUMBO_LAB, "fly": paths.MAP_DUMBO_FLY}
+    maps = {"sphere": paths.MAP_SPHERE_LAB, "char": paths.MAP_CHAR_LAB, "dumbo": paths.MAP_DUMBO_LAB, "fly": paths.MAP_DUMBO_FLY, "env": paths.MAP_ENV_LAB}
     scene.load_map(maps[which])
 
 

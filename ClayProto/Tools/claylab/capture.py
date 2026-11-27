@@ -51,6 +51,7 @@ class _Session:
             self.comp.capture_scene()
 
     def export(self, out_dir, file_name):
+        out_dir = paths.project_path(out_dir)
         os.makedirs(out_dir, exist_ok=True)
         unreal.RenderingLibrary.export_render_target(self.world, self.rt, out_dir, file_name)
         path = os.path.join(out_dir, file_name)

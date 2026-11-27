@@ -56,6 +56,7 @@ def build_sequence(dumbo, camera):
 
 
 def render(out_dir, log_csv, width=1280, height=720):
+    out_dir, log_csv = paths.project_path(out_dir), paths.project_path(log_csv)
     os.makedirs(out_dir, exist_ok=True)
     subsystem = unreal.get_editor_subsystem(unreal.MoviePipelineQueueSubsystem)
     queue = subsystem.get_queue()
