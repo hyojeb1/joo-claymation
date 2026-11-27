@@ -269,8 +269,7 @@ def build_phase2_lab(mats, approach):
     levels.save_current_level()
 
 
-def build_fly_lab(mats, map_path=paths.MAP_DUMBO_FLY):
-    open_clean_map(map_path)
+def _fly_set(mats):
     build_rig(mats)
     actors.destroy_actor(find("Lab_Wall"))
     sun = spawn(unreal.DirectionalLight, (0, 0, 500), (0, -40, 30), "Fly_Sun")
@@ -280,6 +279,11 @@ def build_fly_lab(mats, map_path=paths.MAP_DUMBO_FLY):
         for side in (-1, 1):
             mesh_actor(paths.baked(paths.SM_COLUMN), (x, side * 260, 0), (0.25, 0.25, 0.25), mats.p2_a,
                        f"Fly_Column_{i}_{'L' if side < 0 else 'R'}")
+
+
+def build_fly_lab(mats, map_path=paths.MAP_DUMBO_FLY):
+    open_clean_map(map_path)
+    _fly_set(mats)
     flyer = spawn(unreal.ClayFlyerCharacter, (-600, 0, 150), label=paths.ACTOR_FLYER, tag=paths.TAG_CHAR)
     flyer.tags = [paths.TAG_CHAR, "StopMotion"]
     mesh = flyer.get_editor_property("mesh")
@@ -289,3 +293,19 @@ def build_fly_lab(mats, map_path=paths.MAP_DUMBO_FLY):
     mesh.set_lighting_channels(True, True, False)
     flyer.set_editor_property("loop_animation", unreal.load_asset(paths.ANIM_DUMBO_EAR_FLAP))
     levels.save_current_level()
+
+
+def build_cutscene_lab(mats, map_path=paths.MAP_DUMBO_CUTSCENE):
+    open_clean_map(map_path)
+    _fly_set(mats)
+    dumbo = spawn(unreal.SkeletalMeshActor, (-600, 0, 90), (0, 0, -90), paths.ACTOR_CUT_DUMBO, tag=paths.TAG_CHAR)
+    dumbo.tags = [paths.TAG_CHAR, "StopMotion"]
+    c = dumbo.skeletal_mesh_component
+    c.set_skeletal_mesh_asset(unreal.load_asset(paths.SKM_DUMBO))
+    for i in range(c.get_num_materials()):
+        c.set_material(i, mats.p2_c_char)
+    c.set_lighting_channels(True, True, False)
+    c.override_animation_data(unreal.load_asset(paths.ANIM_DUMBO_EAR_FLAP), True, True, 0.0, 1.0)
+    cine_camera(paths.CAM_CUT, (-600, -520, 200), (-600, 0, 120), tag=paths.TAG_CHAR)
+    levels.save_current_level()
+    return dumbo, find(paths.CAM_CUT)

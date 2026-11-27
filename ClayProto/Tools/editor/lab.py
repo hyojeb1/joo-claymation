@@ -5,6 +5,9 @@
   p2 <A|B|C> [out_dir]          Phase 2 map L_P2_<X> (rock, sphere, Dumbo, column) + near/mid/far captures
   flyclip <out_dir> <hybrid|stop|smooth> [seconds] [fps] [speed]
                                 Dumbo flies across Char_Camera; frame sequence <cond>_0000.png
+  cutscene                      L_DumboCutscene + LS_DumboFly (24 fps, 96 frames, tracking camera)
+  render_cutscene <out_dir> <log_csv>
+                                MRQ (PIE executor) PNG render + per-tick pose/boil/actor/camera log
   fly                           L_DumboFly: AClayFlyerCharacter Dumbo (keyboard WASD/EQ in PIE) + reference columns
   bake                          C meshes: PN tessellation + Perlin bulge for rock / column / sphere
   import_props                  import SourceArt/Models rock (FBX) + column (GLB) as static meshes
@@ -31,7 +34,7 @@ import sys
 
 import unreal
 
-from claylab import capture, importer, materials, paths, scene, stepmeasure
+from claylab import capture, cutscene, importer, materials, paths, scene, stepmeasure
 
 
 def cmd_build(stats_json, texture_set="ambientcg"):
@@ -103,6 +106,16 @@ def cmd_flyclip(out_dir, condition, seconds="2", fps="60", speed_cm_s="150"):
 
     frames = capture.capture_sequence(paths.CAM_CHAR, out_dir, condition, int(seconds * fps), apply_frame)
     print("FRAMES", condition, len(frames))
+
+
+def cmd_cutscene():
+    dumbo, camera = scene.build_cutscene_lab(materials.load_lab_materials())
+    seq = cutscene.build_sequence(dumbo, camera)
+    print("SEQUENCE", seq.get_path_name(), seq.get_display_rate().numerator, "fps", seq.get_playback_end(), "frames")
+
+
+def cmd_render_cutscene(out_dir, log_csv):
+    cutscene.render(out_dir, log_csv)
 
 
 def cmd_fly():

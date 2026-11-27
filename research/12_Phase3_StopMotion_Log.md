@@ -96,11 +96,34 @@
 - 120fps 측정의 실제 프레임은 약 96fps다(Python 측정 콜백 부하).
 - 직접 조작: 에디터에서 `Content/ClayLab/Maps/L_DumboFly`를 열고 Play(Alt+P) → W/A/S/D/E/Q.
 
+## 2.3 3-5 — 컷신 경로: Sequencer + Movie Render Queue (완료)
+
+- 구성: `lab.py cutscene` → 맵 `L_DumboCutscene`(비행 맵과 같은 세트, `StopMotion` 태그를 단 SkeletalMeshActor 덤보, 귀 펄럭임 재생). 레벨 시퀀스 `LS_DumboFly`는 24fps·96프레임(4초)이다. 덤보는 x −600→+600 직선 비행하고, 카메라는 나란히 따라가는 트래킹 샷(Transform 트랙 선형 키 + Camera Cut 트랙)이다. 모두 Python(`claylab/cutscene.py`)으로 만든다.
+- 렌더: `lab.py render_cutscene` → MRQ(PIE executor), 1280×720 PNG, 기본 Deferred 패스. 렌더 중에는 Slate post-tick 콜백이 월드 시간·포즈 프로브·MPC 스텝·덤보·카메라 위치를 기록한다.
+- 플러그인: `.uproject`에 `MovieRenderPipeline`, `SequencerScripting`을 추가했다.
+
+**결과** (월드 시간 기준, MRQ 고정 스텝 1/24초 × 108틱 = 워밍업 12 + 렌더 96)
+
+| 항목 | 결과 |
+|---|---|
+| 월드 시간 진행 | 매 틱 정확히 1/24초 |
+| 귀 포즈 변경 | 54회, **간격이 모두 정확히 2프레임 (on twos)** |
+| boiling 변경 | 54회, 포즈와 **같은 프레임 54/54** |
+| 덤보·카메라 | 렌더 구간 96프레임 동안 매 프레임 이동 |
+| 재현성 (2회 렌더) | 포즈 변경 프레임·boiling 시퀀스·포즈 값 **완전 동일**. 이미지 평균 차 0.01~0.03(0–255, 그림자·GI 샘플링 잡음) |
+| 렌더 시간 | 96프레임 약 6~10초 |
+
+→ **게임 플레이와 같은 C++ 시계가 컷신 렌더에서도 그대로 동작한다.** 별도의 Step 애님 자산·Constant 키·URO 설정 없이, 고정 스텝 렌더에서 12Hz가 24fps의 "on twos"로 정확히 떨어진다. 07 3-5에서 걱정한 MRQ의 `a.URO.Enable` 강제 off는 이 설계가 URO를 쓰지 않으므로 해당이 없다.
+
+- 영상: `research/videos/p3_cutscene_mrq.mp4` (24fps, 2회 반복 8초). MRQ 기본 설정의 모션 블러가 켜져 있다.
+- 주의: 시계는 시퀀스 시간이 아니라 **월드 시간**을 쓴다. 워밍업 프레임 수가 바뀌면 스텝의 홀짝 위상이 바뀔 수 있다(간격은 여전히 2프레임). 컷에서 정확한 위상이 필요하면 시계를 시퀀스 시간에 묶는 옵션이 필요하다.
+- 함정: Python에서 시간 단위 enum은 `unreal.MovieSceneTimeUnit`이다(`SequenceTimeUnit` 아님). Slate tick의 delta는 MRQ 고정 스텝이 아니라 실시간이라 분석에는 월드 시간 차이를 써야 한다.
+
 ## 3. 남은 Phase 3 항목
 
 | 항목 | 상태 | 메모 |
 |---|---|---|
 | 3-3 연속 이동 + 12Hz 포즈, 캡슐·이동 컴포넌트·추적 카메라 | ✅ 완료 (§2, §2.2) | `AClayFlyerCharacter`. 걷기(지상 이동)는 걷기 애님이 생기면 같은 구조로 확인한다 |
 | 3-4 Morph Target + PreSkinned 노이즈 고정 | 미착수 | 덤보·마네킹 모두 모프가 없다. 모프가 있는 메시가 필요하다 |
-| 3-5 컷신 경로 (Sequencer Constant 키 + Step + Frame Locked, MRQ) | 미착수 | 시계 구동이 Sequencer 시간과 어떻게 맞물리는지 확인이 필요하다 |
+| 3-5 컷신 경로 (Sequencer + MRQ) | ✅ 완료 (§2.3) | 시계가 월드 시간 기준이라 on twos 정확. 시퀀스 시간 위상 고정은 필요 시 옵션 |
 | 시계 구동 영상 평가 | ✅ ① 채택 (§2.1) | C 캐릭터 WPO 근거리 영상은 별도로 필요하다 |

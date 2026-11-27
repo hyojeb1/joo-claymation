@@ -1,4 +1,5 @@
-"""Usage: media.py sidebyside <frames_dir> <out.mp4> <prefix>=<label> [...] [--fps 60] [--loops 3]"""
+"""Usage: media.py sidebyside <frames_dir> <out.mp4> <prefix>=<label> [...] [--fps 60] [--loops 3]
+       media.py sequence <pattern e.g. dir/frame.%04d.png> <out.mp4> [--fps 24] [--loops 1]"""
 import glob
 import os
 import shutil
@@ -45,11 +46,20 @@ def side_by_side(frames_dir, out_path, panels, fps=60, loops=3):
     return out_path
 
 
+def sequence(pattern, out_path, fps=24, loops=1):
+    count = len(glob.glob(pattern.replace("%04d", "????")))
+    cmd = [ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-framerate", str(fps), "-i", pattern,
+           "-vf", f"loop=loop={loops - 1}:size={count}:start=0,format=yuv420p",
+           "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-r", str(fps), "-movflags", "+faststart", out_path]
+    subprocess.run(cmd, check=True)
+    return out_path
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if not args or args[0] != "sidebyside":
+    if not args or args[0] not in ("sidebyside", "sequence"):
         raise SystemExit(__doc__)
-    opts = {"--fps": 60, "--loops": 3}
+    opts = {"--fps": 60 if args[0] == "sidebyside" else 24, "--loops": 3 if args[0] == "sidebyside" else 1}
     rest = []
     it = iter(args[1:])
     for a in it:
@@ -57,6 +67,9 @@ if __name__ == "__main__":
             opts[a] = int(next(it))
         else:
             rest.append(a)
-    frames_dir, out_path, specs = rest[0], rest[1], rest[2:]
-    panels = [tuple(s.split("=", 1)) for s in specs]
-    print(side_by_side(frames_dir, out_path, panels, opts["--fps"], opts["--loops"]))
+    if args[0] == "sequence":
+        print(sequence(rest[0], rest[1], opts["--fps"], opts["--loops"]))
+    else:
+        frames_dir, out_path, specs = rest[0], rest[1], rest[2:]
+        panels = [tuple(s.split("=", 1)) for s in specs]
+        print(side_by_side(frames_dir, out_path, panels, opts["--fps"], opts["--loops"]))
